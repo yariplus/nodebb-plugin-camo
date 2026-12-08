@@ -40,11 +40,10 @@
   },
   "readmeFilename": "readme.md",
   "dependencies": {
-    "camo-url": "^0.2.0",
-    "camo": "git+https://github.com/atmos/camo.git#e59df56a01c023850962fac16905269d264fba50"
+    "camo-url": "^0.2.0"
   },
   "nbbpm": {
-    "compatibility": "^1.0.0"
+    "compatibility": "^4.0.0"
   },
   "devDependencies": {
     "chai": "^3.5.0",
