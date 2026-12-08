@@ -2,7 +2,7 @@
   "name": "nodebb-plugin-camo",
   "version": "1.6.0",
   "homepage": "https://github.com/panascais-incubator/nodebb-plugin-camo",
-  "description": "Route embedded images through a secure camo proxy",
+  "description": "Route embedded images through a secure go-camo image proxy",
   "main": "lib/library.js",
   "repository": {
     "type": "git",
@@ -39,9 +39,6 @@
     "email": "tafike@gmail.com"
   },
   "readmeFilename": "readme.md",
-  "dependencies": {
-    "camo-url": "^0.2.0"
-  },
   "nbbpm": {
     "compatibility": "^4.0.0"
   },

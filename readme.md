@@ -1,6 +1,8 @@
 # nodebb-plugin-camo
 
-nodebb-plugin-camo is a [NodeBB](https://github.com/NodeBB/NodeBB) plugin for routing embedded images through a secure camo proxy such as [go-camo](https://github.com/cactus/go-camo). The plugin can use a standalone proxy server, or start and stop go-camo itself.
+nodebb-plugin-camo is a [NodeBB](https://github.com/NodeBB/NodeBB) plugin for routing embedded images through a [go-camo](https://github.com/cactus/go-camo) image proxy. The plugin can use a go-camo server you run yourself, or start and stop go-camo itself.
+
+The original [camo](https://github.com/atmos/camo) is archived and is no longer supported: urls are generated in go-camo's path format only (classic camo servers accept that format too, but the query string format is gone).
 
 go-camo is not bundled. To have the plugin run it, [download a release](https://github.com/cactus/go-camo/releases) for your server and set the executable's location in the plugin settings. It listens on `127.0.0.1` only, so put a reverse proxy in front of it.
 

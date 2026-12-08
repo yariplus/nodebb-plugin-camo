@@ -12,20 +12,14 @@
 						Images are only rewritten once both a host and a key are set.
 					</div>
 					<div class="mb-3">
-						<label class="form-label" for="host">Camo Host</label>
+						<label class="form-label" for="host">go-camo Host</label>
 						<input type="text" class="form-control" data-key="host" id="host" placeholder="https://camo.example.tld/">
+						<p class="form-text">The public address of your <a href="https://github.com/cactus/go-camo">go-camo</a> server, whether you run it yourself or let this plugin run it (below).</p>
 					</div>
 					<div class="mb-3">
-						<label class="form-label" for="key">Camo Key</label>
+						<label class="form-label" for="key">HMAC Key</label>
 						<input type="text" class="form-control" data-key="key" id="key" placeholder="">
-						<p class="form-text">Leave blank and save to generate a secure key.</p>
-					</div>
-					<div class="mb-3">
-						<label class="form-label" for="type">URL Type</label>
-						<select class="form-select" data-key="type" id="type">
-							<option value="path" selected="selected">Encoded Path</option>
-							<option value="query">Query String (not supported by go-camo)</option>
-						</select>
+						<p class="form-text">Must match the key go-camo was started with. Leave blank and save to generate a secure key.</p>
 					</div>
 					<div class="mb-3 form-check">
 						<input data-key="https" id="https" type="checkbox" class="form-check-input">
@@ -39,7 +33,7 @@
 					<div class="alert alert-warning">
 						This plugin can run <a href="https://github.com/cactus/go-camo">go-camo</a> for you, as a separate process from NodeBB, using the key above. Saving these settings (re)starts it, no restart of NodeBB is required.
 						go-camo is not bundled: <a href="https://github.com/cactus/go-camo/releases">download a release</a> for your server and give its location below.
-						It listens on <code>127.0.0.1</code> only, so point a reverse proxy at it (see below) and set the host above to that address. While enabled, the URL type is always Encoded Path.
+						It listens on <code>127.0.0.1</code> only, so point a reverse proxy at it (see below) and set the host above to that address.
 					</div>
 					<div class="mb-3 form-check">
 						<input data-key="useCamoProxy" id="useCamoProxy" type="checkbox" class="form-check-input">
