@@ -2,7 +2,7 @@
   "id": "nodebb-plugin-camo",
   "name": "NodeBB Plugin Camo",
   "description": "Route embedded images through a secure go-camo image proxy",
-  "url": "https://github.com/panascais-incubator/nodebb-plugin-camo",
+  "url": "https://github.com/yariplus/nodebb-plugin-camo",
   "hooks": [{
     "hook": "static:app.load",
     "method": "init"
