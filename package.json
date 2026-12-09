@@ -9,7 +9,7 @@
     "url": "https://github.com/yariplus/nodebb-plugin-camo"
   },
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test \"test/*.test.js\""
   },
   "keywords": [
     "nodebb",
