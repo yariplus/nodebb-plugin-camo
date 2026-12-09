@@ -32,7 +32,7 @@
 
 					<div class="alert alert-warning">
 						This plugin can run <a href="https://github.com/cactus/go-camo">go-camo</a> for you, as a separate process from NodeBB, using the key above. Saving these settings (re)starts it, no restart of NodeBB is required.
-						go-camo is not bundled: <a href="https://github.com/cactus/go-camo/releases">download a release</a> for your server and give its location below.
+						The first time it is switched on, the plugin downloads go-camo from its <a href="https://github.com/cactus/go-camo/releases">releases page</a> and checks the file against a known checksum, which needs access to github.com from this server.
 						It listens on <code>127.0.0.1</code> only, so point a reverse proxy at it (see below) and set the host above to that address.
 					</div>
 					<div class="mb-3 form-check">
@@ -41,8 +41,8 @@
 					</div>
 					<div class="mb-3">
 						<label class="form-label" for="bin">go-camo Executable</label>
-						<input type="text" class="form-control" data-key="bin" id="bin" placeholder="go-camo">
-						<p class="form-text">A command on NodeBB's PATH, or a full path such as <code>/usr/local/bin/go-camo</code>.</p>
+						<input type="text" class="form-control" data-key="bin" id="bin" placeholder="Downloaded automatically">
+						<p class="form-text">Leave blank to use the copy this plugin downloads. To use your own, give a full path such as <code>/usr/local/bin/go-camo</code>, or a command on NodeBB's PATH.</p>
 					</div>
 					<div class="mb-3">
 						<label class="form-label" for="port">Port</label>

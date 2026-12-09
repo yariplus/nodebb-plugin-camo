@@ -42,11 +42,18 @@ define('admin/plugins/camo', ['settings', 'alerts'], function (settings, alerts)
     $('#save').on('click', function () {
       validateInputs()
 
+      // The first save with the internal proxy on downloads go-camo, which can take a while.
+      const $save = $(this).prop('disabled', true)
+
       settings.persist('camo', $form, function () {
         socket.emit('admin.settings.syncCamo', {}, function (err, data) {
+          $save.prop('disabled', false)
           if (err) return alerts.error(err)
           // The server generates a key if it was left blank.
           if (data && data.key) $key.val(data.key)
+          if (data && data.goCamo && data.goCamo.downloaded) {
+            alerts.success('Downloaded go-camo ' + data.goCamo.version + ' to ' + data.goCamo.path)
+          }
         })
       })
     })
