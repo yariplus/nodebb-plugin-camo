@@ -1,6 +1,6 @@
 {
   "name": "nodebb-plugin-camo",
-  "version": "1.6.0",
+  "version": "2.0.0",
   "homepage": "https://github.com/panascais-incubator/nodebb-plugin-camo",
   "description": "Route embedded images through a secure go-camo image proxy",
   "main": "lib/library.js",
@@ -9,7 +9,7 @@
     "url": "https://github.com/panascais-incubator/nodebb-plugin-camo"
   },
   "scripts": {
-    "test": "nyc mocha test/*.js"
+    "test": "node --test test/"
   },
   "keywords": [
     "nodebb",
@@ -41,11 +41,5 @@
   "readmeFilename": "readme.md",
   "nbbpm": {
     "compatibility": "^4.0.0"
-  },
-  "devDependencies": {
-    "chai": "^3.5.0",
-    "mocha": "^2.5.3",
-    "nyc": "^6.4.4",
-    "standard": "^7.1.2"
   }
 }
