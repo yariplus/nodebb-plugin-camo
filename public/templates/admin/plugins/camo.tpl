@@ -1,172 +1,72 @@
-<form id="camo">
-    <div class="row">
-        <div class="col-lg-9">
-            <div class="panel panel-primary">
-                <div class="panel-heading">
-                    <div class="panel-title">
-                        Camo Plugin Settings
-                    </div>
-                </div>
-                <div class="panel-body">
-                    <div class="alert alert-warning">
-                        For assistance setting up this plugin, please view <a href="https://community.nodebb.org/topic/8297/nodebb-plugin-camo-make-embedded-images-look-secure">the guide here</a>.
-                    </div>
-                    <div class="form-group">
-                        <label class="control-label" for="key">
-                            Camo Host
-                        </label>
-                        <input type="text" class="form-control" data-key="host" id="host" placeholder="https://camo.example.tld/"></input>
-                    </div>
-                    <div class="form-group">
-                        <label class="control-label" for="key">
-                            Camo Key
-                        </label>
-                        <input type="text" class="form-control" data-key="key" id="key" placeholder=""></input>
-                    </div>
-                    <div class="form-group">
-                        <label class="control-label" for="type">
-                            URL Type
-                        </label>
-                        <select class="form-control" data-key="type" id="type">
-                            <option value="path" selected="selected">Encoded Path</option>
-                            <option value="query">Query String</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <div class="checkbox">
-                            <label for="https">
-                                <input data-key="https" id="https" type="checkbox">
-                                Proxy https images.
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="panel panel-primary">
-                <div class="panel-heading">
-                    <div class="panel-title">
-                        Internal Camo Proxy
-                    </div>
-                </div>
-                <div class="panel-body">
-                    <div class="alert alert-warning">
-                        This plugin has the Camo Proxy embedded into it. If enabled, it will use the settings above and below. Saving these settings will start the proxy, no restart is required. The proxy will run in a seperate process from NodeBB on the port below.
-                    </div>
-                    <div class="form-group">
-                        <div class="checkbox">
-                            <label for="useCamoProxy">
-                                <input data-key="useCamoProxy" id="useCamoProxy" type="checkbox">
-                                Use internal Camo proxy.
-                            </label>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label class="control-label" for="port">
-                            Camo Port
-                        </label>
-                        <input type="number" class="form-control" data-key="port" id="port" placeholder="8082"></input>
-                    </div>
-                </div>
-            </div>
-            <div class="panel panel-primary">
-                <div class="panel-heading">
-                    NGINX Server Block Generation
-                </div>
-                <div class="panel-body">
-                    <div class="alert alert-warning">
-                        If you are using NGINX, this plugin can copy a correctly formatted server block to your clipboard for you to paste it into your config file.
-                    </div>
-                    <div class="form-group">
-                        <label class="control-label" for="sslCert">
-                            SSL Certificate Location
-                        </label>
-                        <input type="text" class="form-control" data-key="sslCert" id="sslCert" placeholder="/etc/letsencrypt/live/example.com/fullchain.pem"></input>
-                    </div>
-                    <div class="form-group">
-                        <label class="control-label" for="sslKey">
-                            SSL Certificate Key Location
-                        </label>
-                        <input type="text" class="form-control" data-key="sslKey" id="sslKey" placeholder="/etc/letsencrypt/live/example.com/privkey.pem"></input>
-                    </div>
-                    <button type="button" class="btn btn-success nginx">Copy NGINX Server Block</button>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-3">
-            <div class="panel panel-primary">
-                <div class="panel-heading">
-                    Action Panel
-                </div>
-                <div class="panel-body">
-                    <button type="button" class="btn btn-success form-control" accesskey="s" id="save">
-                        <i class="fa fa-fw fa-save"></i> Save Settings
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-</form>
+<div class="acp-page-container">
+	<!-- IMPORT admin/partials/settings/header.tpl -->
 
-<script>
-require(['settings', '/plugins/nodebb-plugin-camo/public/vendor/clipboard.min.js'], function(settings, Clipboard) {
-  var $key = $('[data-key="key"]');
-  var $host = $('[data-key="host"]');
+	<div class="row m-0">
+		<div id="spy-container" class="col-12 col-md-8 px-0 mb-4" tabindex="0">
+			<form role="form" id="camo">
+				<div class="mb-4">
+					<h5 class="fw-bold tracking-tight settings-header">Camo Plugin Settings</h5>
 
-  function validateInputs() {
-    if (!$host.val().match(/https?:\/\/.*\//)) $host.val('https://' + $host.val() + '/');
-  }
+					<div class="alert alert-warning">
+						For assistance setting up this plugin, please view <a href="https://community.nodebb.org/topic/8297/nodebb-plugin-camo-make-embedded-images-look-secure">the guide here</a>.
+						Images are only rewritten once both a host and a key are set.
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="host">go-camo Host</label>
+						<input type="text" class="form-control" data-key="host" id="host" placeholder="https://camo.example.tld/">
+						<p class="form-text">The public address of your <a href="https://github.com/cactus/go-camo">go-camo</a> server, whether you run it yourself or let this plugin run it (below).</p>
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="key">HMAC Key</label>
+						<input type="text" class="form-control" data-key="key" id="key" placeholder="">
+						<p class="form-text">Must match the key go-camo was started with. Leave blank and save to generate a secure key.</p>
+					</div>
+					<div class="mb-3 form-check">
+						<input data-key="https" id="https" type="checkbox" class="form-check-input">
+						<label for="https" class="form-check-label">Proxy https images.</label>
+					</div>
+				</div>
 
-  settings.sync('camo', $('#camo'));
+				<div class="mb-4">
+					<h5 class="fw-bold tracking-tight settings-header">Internal Proxy (go-camo)</h5>
 
-  $('#save').click( function (event) {
-    validateInputs();
+					<div class="alert alert-warning">
+						This plugin can run <a href="https://github.com/cactus/go-camo">go-camo</a> for you, as a separate process from NodeBB, using the key above. Saving these settings (re)starts it, no restart of NodeBB is required.
+						The first time it is switched on, the plugin downloads go-camo from its <a href="https://github.com/cactus/go-camo/releases">releases page</a> and checks the file against a known checksum, which needs access to github.com from this server.
+						It listens on <code>127.0.0.1</code> only, so point a reverse proxy at it (see below) and set the host above to that address.
+					</div>
+					<div class="mb-3 form-check">
+						<input data-key="useCamoProxy" id="useCamoProxy" type="checkbox" class="form-check-input">
+						<label for="useCamoProxy" class="form-check-label">Run go-camo from this plugin.</label>
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="bin">go-camo Executable</label>
+						<input type="text" class="form-control" data-key="bin" id="bin" placeholder="Downloaded automatically">
+						<p class="form-text">Leave blank to use the copy this plugin downloads. To use your own, give a full path such as <code>/usr/local/bin/go-camo</code>, or a command on NodeBB's PATH.</p>
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="port">Port</label>
+						<input type="number" class="form-control" data-key="port" id="port" placeholder="8082">
+					</div>
+				</div>
 
-    settings.persist('camo', $('#camo'), function(){
-      socket.emit('admin.settings.syncCamo', {}, function(err, data){
-        // If the callback is called, we need to refresh the key.
-        $key.val(data.key);
-      });
-    });
-  });
+				<div class="mb-4">
+					<h5 class="fw-bold tracking-tight settings-header">NGINX Server Block Generation</h5>
 
-var template = "server {\n\
-    listen 443 ssl;\n\
-    listen [::]:443 ssl;\n\
-    server_name <domain>;\n\
-    access_log off;\n\
-    error_log /dev/null;\n\
-\n\
-    ssl_certificate           <path-to-your-certificate>;\n\
-    ssl_certificate_key       <path-to-your-key>;\n\
-\n\
-    location / {\n\
-        proxy_redirect                   off;\n\
-        proxy_http_version               1.1;\n\
-        proxy_pass                       http://localhost:<port>;\n\
-    }\n\
-}\n\
-";
-
-    var clipboard = new Clipboard('.nginx', {
-        text: function(trigger) {
-            validateInputs();
-            var block = template
-            .replace('<path-to-your-certificate>', $('[data-key="sslCert"]').val())
-            .replace('<path-to-your-key>', $('[data-key="sslKey"]').val())
-            .replace('<domain>', $('[data-key="host"]').val().replace(/(?:https?:)?\/\/|\//g, ''))
-            .replace('<port>', $('[data-key="port"]').val());
-            return block;
-        }
-    });
-
-    $('.nginx').mouseout(function () {
-        $(this).tooltip('destroy');
-    });
-
-    clipboard.on('success', function(e) {
-        e.clearSelection();
-        $(e.trigger).tooltip({title:'Copied!',placement:'bottom'});
-        $(e.trigger).tooltip('show');
-    });
-});
-</script>
+					<div class="alert alert-warning">
+						If you are using NGINX, this plugin can copy a correctly formatted server block to your clipboard for you to paste it into your config file.
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="sslCert">SSL Certificate Location</label>
+						<input type="text" class="form-control" data-key="sslCert" id="sslCert" placeholder="/etc/letsencrypt/live/example.com/fullchain.pem">
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="sslKey">SSL Certificate Key Location</label>
+						<input type="text" class="form-control" data-key="sslKey" id="sslKey" placeholder="/etc/letsencrypt/live/example.com/privkey.pem">
+					</div>
+					<button type="button" class="btn btn-success nginx">Copy NGINX Server Block</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
