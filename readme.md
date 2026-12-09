@@ -17,6 +17,10 @@ nodebb-plugin-camo requires the following software to be installed:
 
 [See documentation](https://community.nodebb.org/topic/8297/nodebb-plugin-camo-make-embedded-images-look-secure)
 
+### Tests
+
+`npm test` runs the tests with Node's built-in test runner. They cover url signing, content rewriting, and the checks made on the go-camo download, and need neither NodeBB nor network access.
+
 ### Contributing
 
 Interested in contributing to nodebb-plugin-camo? Contributions are welcome, and are accepted via pull requests. Please [review these guidelines](https://github.com/panascais-incubator/nodebb-plugin-camo/blob/master/contributing.md) before submitting any pull requests.
