@@ -65,7 +65,8 @@ test('administrators can set the executable and its arguments', async () => {
   await fakes.socketAdmin.settings.syncCamo(admin, { bin: '/opt/go-camo ', args: '--verbose' })
   await settle()
 
-  assert.deepStrictEqual(await fakes.db.getObject('camo:private'), { bin: '/opt/go-camo', args: '--verbose' })
+  const { bin, args } = await fakes.db.getObject('camo:private')
+  assert.deepStrictEqual({ bin, args }, { bin: '/opt/go-camo', args: '--verbose' })
   assert.deepStrictEqual(await fakes.socketAdmin.settings.getCamo(admin), { bin: '/opt/go-camo', args: '--verbose', canEditExecutable: true })
 })
 

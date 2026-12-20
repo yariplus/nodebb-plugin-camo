@@ -65,3 +65,14 @@ test('splits extra arguments on whitespace', () => {
   assert.deepStrictEqual(store.splitArgs('  --timeout=5s   --verbose '), ['--timeout=5s', '--verbose'])
   assert.deepStrictEqual(store.splitArgs(''), [])
 })
+
+test('only takes the executable from old settings once, at the first read', async () => {
+  // The first read, at startup, finds nothing to migrate.
+  await store.get()
+
+  // Later, someone with only admin:settings writes an old style `_` field.
+  await fakes.db.setObject('settings:camo', { _: JSON.stringify({ host: 'https://camo.example.org/', key: 'k', bin: '/bin/false' }) })
+
+  assert.strictEqual((await store.get()).host, 'https://camo.example.org/')
+  assert.deepStrictEqual(await store.getPrivate(), { bin: '', args: '' })
+})

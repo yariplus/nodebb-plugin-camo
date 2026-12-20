@@ -20,6 +20,7 @@ const db = {
   async getObject (key) { return objects.has(key) ? { ...objects.get(key) } : null },
   async setObject (key, values) { objects.set(key, { ...(objects.get(key) || {}), ...values }) },
   async setObjectField (key, field, value) { await db.setObject(key, { [field]: value }) },
+  async getObjectField (key, field) { return objects.has(key) ? objects.get(key)[field] : null },
 }
 
 const settingsSet = []
