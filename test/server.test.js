@@ -10,6 +10,7 @@ require('./helpers')
 // Replace spawn before lib/server.js picks it up.
 const spawned = []
 childProcess.spawn = (bin, args, options) => {
+  if (bin === '/spawn-throws') throw new TypeError('The argument \'options.env\' must be a string without null bytes')
   const child = new EventEmitter()
   child.stdout = new EventEmitter()
   child.stderr = new EventEmitter()
@@ -83,4 +84,9 @@ test('a stopped go-camo is not restarted', (t) => {
   t.mock.timers.tick(5000)
 
   assert.strictEqual(spawned.length, 1)
+})
+
+test('a spawn that throws is logged, not thrown', () => {
+  assert.doesNotThrow(() => server.startProxy({ key: 'k\u0000', port: 8082, bin: '/spawn-throws' }))
+  assert.strictEqual(spawned.length, 0)
 })

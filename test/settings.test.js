@@ -16,14 +16,17 @@ test('reads the flat hash saved by the admin page', async () => {
   await fakes.db.setObject('settings:camo', { host: ' https://camo.example.org/ ', key: 'k', https: 'on', useCamoProxy: 'off', port: '9000', maxSize: '5' })
 
   assert.deepStrictEqual(await store.get(), {
-    host: 'https://camo.example.org/', key: 'k', https: true, useCamoProxy: false, port: 9000, maxSize: 5,
+    host: 'https://camo.example.org/', key: 'k', https: true, useCamoProxy: false, maxSize: 5,
   })
+  // The port that used to be a normal setting moves to the private store.
+  assert.strictEqual((await store.getPrivate()).port, 9000)
 })
 
 test('uses defaults when nothing is saved', async () => {
   assert.deepStrictEqual(await store.get(), {
-    host: '', key: '', https: false, useCamoProxy: false, port: 8082, maxSize: 20,
+    host: '', key: '', https: false, useCamoProxy: false, maxSize: 20,
   })
+  assert.deepStrictEqual(await store.getPrivate(), { bin: '', args: '', port: 8082 })
 })
 
 test('"off" is off', () => {
@@ -41,7 +44,7 @@ test('migrates settings saved by 2.0.0 and moves the executable to the private s
   })
 
   assert.deepStrictEqual(await store.get(), {
-    host: 'https://camo.example.org/', key: 'k', https: true, useCamoProxy: true, port: 8083, maxSize: 20,
+    host: 'https://camo.example.org/', key: 'k', https: true, useCamoProxy: true, maxSize: 20,
   })
 
   const saved = await fakes.db.getObject('settings:camo')
@@ -51,13 +54,13 @@ test('migrates settings saved by 2.0.0 and moves the executable to the private s
   assert.strictEqual(saved.https, 'on')
   assert.deepStrictEqual(fakes.settingsSet.map(s => [s.quiet, s.clear]), [[true, true]])
 
-  assert.deepStrictEqual(await store.getPrivate(), { bin: '/opt/go-camo', args: '' })
+  assert.deepStrictEqual(await store.getPrivate(), { bin: '/opt/go-camo', args: '', port: 8083 })
 })
 
 test('keeps the executable out of the settings hash', async () => {
-  await store.setPrivate({ bin: ' /usr/bin/go-camo ', args: ' --timeout=5s ' })
+  await store.setPrivate({ bin: ' /usr/bin/go-camo ', args: ' --timeout=5s ', port: '9005' })
 
-  assert.deepStrictEqual(await store.getPrivate(), { bin: '/usr/bin/go-camo', args: '--timeout=5s' })
+  assert.deepStrictEqual(await store.getPrivate(), { bin: '/usr/bin/go-camo', args: '--timeout=5s', port: 9005 })
   assert.strictEqual(await fakes.db.getObject('settings:camo'), null)
 })
 
@@ -66,13 +69,33 @@ test('splits extra arguments on whitespace', () => {
   assert.deepStrictEqual(store.splitArgs(''), [])
 })
 
-test('only takes the executable from old settings once, at the first read', async () => {
+test('only takes the executable and port from old settings once, at the first read', async () => {
   // The first read, at startup, finds nothing to migrate.
   await store.get()
 
-  // Later, someone with only admin:settings writes an old style `_` field.
-  await fakes.db.setObject('settings:camo', { _: JSON.stringify({ host: 'https://camo.example.org/', key: 'k', bin: '/bin/false' }) })
+  // Later, someone with only admin:settings writes an old style `_` field,
+  // or a port in the settings hash.
+  await fakes.db.setObject('settings:camo', { _: JSON.stringify({ host: 'https://camo.example.org/', key: 'k', bin: '/bin/false', port: 4567 }) })
 
   assert.strictEqual((await store.get()).host, 'https://camo.example.org/')
-  assert.deepStrictEqual(await store.getPrivate(), { bin: '', args: '' })
+  assert.deepStrictEqual(await store.getPrivate(), { bin: '', args: '', port: 8082 })
+
+  await fakes.db.setObject('settings:camo', { port: '4567' })
+  await store.get()
+  assert.strictEqual((await store.getPrivate()).port, 8082)
+})
+
+test('only accepts unprivileged ports', () => {
+  assert.strictEqual(store.parsePort('8082'), 8082)
+  assert.strictEqual(store.parsePort(' 9000 '), 9000)
+  assert.strictEqual(store.parsePort(65535), 65535)
+  for (const bad of ['80', '1023', '65536', '1e4', '8082abc', '-1', '', null, undefined]) {
+    assert.strictEqual(store.parsePort(bad), null, String(bad))
+  }
+})
+
+test('caps the size limit so go-camo gets a plain number', async () => {
+  await fakes.db.setObject('settings:camo', { maxSize: '99999999999999999999' })
+
+  assert.strictEqual((await store.get()).maxSize, store.MAX_MAX_SIZE)
 })

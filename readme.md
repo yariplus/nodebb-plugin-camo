@@ -18,7 +18,9 @@ NodeBB 4.15.0 or later. The settings page uses the `tx` template helper added in
 
 ### What is proxied
 
-Images in `<img>` (`src` and `srcset`), `<picture>` sources, video posters and `url()` images in `style` attributes are rewritten, including protocol-relative and other relative forms that point off the forum. Only images go through go-camo: iframes, embeds, audio and video still load from their own servers, as do images NodeBB shows outside parsed content, such as avatars, topic thumbnails and attachments of federated (ActivityPub) posts.
+Images in `<img>` (`src` and `srcset`), `<picture>` sources, video posters, image inputs, `background` attributes, `<link>` tags, iframe `srcdoc` documents, and `url()`, `image-set()` and other CSS images in `style` attributes and `<style>` elements are rewritten, including protocol-relative and other relative forms that point off the forum. Only images go through go-camo: iframes, embeds, audio and video still load from their own servers, as do images NodeBB shows outside parsed content, such as avatars, topic thumbnails and attachments of federated (ActivityPub) posts.
+
+Content is read the way a browser reads it, HTML and CSS escapes included. NodeBB's sanitizer normally removes anything unusual first, but if other markup gets through, the plugin errs on the side of showing it as text: inline SVG and MathML, `<script>`, `<noscript>`, `<select>`, `<base>`, `<plaintext>` and `<frameset>` tags, and anything left unclosed at the end of a post.
 
 ### Security notes
 
@@ -26,7 +28,7 @@ Any user who can post an image can have the forum sign its url, so go-camo will 
 
 Keep the HMAC key secret: anyone who has it can use your go-camo server as an open proxy. Saving with a blank key generates a new one; images in cached posts are re-signed automatically.
 
-The plugin starts go-camo with a 20 MB image size limit, which you can change in the settings. Only administrators can change the go-camo executable and its extra arguments. Users with the delegated **admin:settings** privilege can change the other settings.
+The plugin starts go-camo with a 20 MB image size limit, which you can change in the settings. Only administrators can change the go-camo executable, its extra arguments and the port it listens on, which has to be from 1024 to 65535 and can't be NodeBB's own. Users with the delegated **admin:settings** privilege can change the other settings.
 
 ### Tests
 

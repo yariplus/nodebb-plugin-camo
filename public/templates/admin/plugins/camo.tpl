@@ -34,10 +34,6 @@
 						<label for="useCamoProxy" class="form-check-label">{{tx("camo:use-camo-proxy")}}</label>
 					</div>
 					<div class="mb-3">
-						<label class="form-label" for="port">{{tx("camo:port")}}</label>
-						<input type="number" class="form-control" name="port" id="port" min="1" max="65535" placeholder="8082">
-					</div>
-					<div class="mb-3">
 						<label class="form-label" for="maxSize">{{tx("camo:max-size")}}</label>
 						<input type="number" class="form-control" name="maxSize" id="maxSize" min="0" placeholder="20">
 						<p class="form-text">{{tx("camo:max-size-help")}}</p>
@@ -45,6 +41,11 @@
 
 					<!-- Not part of the settings hash: saved through admin.settings.syncCamo, by administrators only. -->
 					<p class="form-text text-warning d-none" id="camo-admin-only">{{tx("camo:admin-only")}}</p>
+					<div class="mb-3">
+						<label class="form-label" for="port">{{tx("camo:port")}}</label>
+						<input type="number" class="form-control" id="port" min="1024" max="65535" placeholder="8082">
+						<p class="form-text">{{tx("camo:port-help")}}</p>
+					</div>
 					<div class="mb-3">
 						<label class="form-label" for="bin">{{tx("camo:bin")}}</label>
 						<input type="text" class="form-control" id="bin" placeholder="{{tx("camo:bin-placeholder")}}" spellcheck="false">
