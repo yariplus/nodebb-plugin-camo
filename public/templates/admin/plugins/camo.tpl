@@ -5,66 +5,71 @@
 		<div id="spy-container" class="col-12 col-md-8 px-0 mb-4" tabindex="0">
 			<form role="form" id="camo">
 				<div class="mb-4">
-					<h5 class="fw-bold tracking-tight settings-header">Camo Plugin Settings</h5>
+					<h5 class="fw-bold tracking-tight settings-header">{{tx("camo:settings")}}</h5>
 
-					<div class="alert alert-warning">
-						For assistance setting up this plugin, please view <a href="https://community.nodebb.org/topic/8297/nodebb-plugin-camo-make-embedded-images-look-secure">the guide here</a>.
-						Images are only rewritten once both a host and a key are set.
+					<div class="alert alert-warning">{{tx("camo:setup-help")}}</div>
+					<div class="mb-3">
+						<label class="form-label" for="host">{{tx("camo:host")}}</label>
+						<input type="text" class="form-control" name="host" id="host" placeholder="https://camo.example.tld/">
+						<p class="form-text">{{tx("camo:host-help")}}</p>
 					</div>
 					<div class="mb-3">
-						<label class="form-label" for="host">go-camo Host</label>
-						<input type="text" class="form-control" data-key="host" id="host" placeholder="https://camo.example.tld/">
-						<p class="form-text">The public address of your <a href="https://github.com/cactus/go-camo">go-camo</a> server, whether you run it yourself or let this plugin run it (below).</p>
-					</div>
-					<div class="mb-3">
-						<label class="form-label" for="key">HMAC Key</label>
-						<input type="text" class="form-control" data-key="key" id="key" placeholder="">
-						<p class="form-text">Must match the key go-camo was started with. Leave blank and save to generate a secure key.</p>
+						<label class="form-label" for="key">{{tx("camo:key")}}</label>
+						<input type="text" class="form-control" name="key" id="key" autocomplete="off" spellcheck="false">
+						<p class="form-text">{{tx("camo:key-help")}}</p>
 					</div>
 					<div class="mb-3 form-check">
-						<input data-key="https" id="https" type="checkbox" class="form-check-input">
-						<label for="https" class="form-check-label">Proxy https images.</label>
+						<input name="https" id="https" type="checkbox" class="form-check-input">
+						<label for="https" class="form-check-label">{{tx("camo:https")}}</label>
+						<p class="form-text">{{tx("camo:https-help")}}</p>
 					</div>
 				</div>
 
 				<div class="mb-4">
-					<h5 class="fw-bold tracking-tight settings-header">Internal Proxy (go-camo)</h5>
+					<h5 class="fw-bold tracking-tight settings-header">{{tx("camo:internal-proxy")}}</h5>
 
-					<div class="alert alert-warning">
-						This plugin can run <a href="https://github.com/cactus/go-camo">go-camo</a> for you, as a separate process from NodeBB, using the key above. Saving these settings (re)starts it, no restart of NodeBB is required.
-						The first time it is switched on, the plugin downloads go-camo from its <a href="https://github.com/cactus/go-camo/releases">releases page</a> and checks the file against a known checksum, which needs access to github.com from this server.
-						It listens on <code>127.0.0.1</code> only, so point a reverse proxy at it (see below) and set the host above to that address.
-					</div>
+					<div class="alert alert-warning">{{tx("camo:internal-proxy-help")}}</div>
 					<div class="mb-3 form-check">
-						<input data-key="useCamoProxy" id="useCamoProxy" type="checkbox" class="form-check-input">
-						<label for="useCamoProxy" class="form-check-label">Run go-camo from this plugin.</label>
+						<input name="useCamoProxy" id="useCamoProxy" type="checkbox" class="form-check-input">
+						<label for="useCamoProxy" class="form-check-label">{{tx("camo:use-camo-proxy")}}</label>
 					</div>
 					<div class="mb-3">
-						<label class="form-label" for="bin">go-camo Executable</label>
-						<input type="text" class="form-control" data-key="bin" id="bin" placeholder="Downloaded automatically">
-						<p class="form-text">Leave blank to use the copy this plugin downloads. To use your own, give a full path such as <code>/usr/local/bin/go-camo</code>, or a command on NodeBB's PATH.</p>
+						<label class="form-label" for="port">{{tx("camo:port")}}</label>
+						<input type="number" class="form-control" name="port" id="port" min="1" max="65535" placeholder="8082">
 					</div>
 					<div class="mb-3">
-						<label class="form-label" for="port">Port</label>
-						<input type="number" class="form-control" data-key="port" id="port" placeholder="8082">
+						<label class="form-label" for="maxSize">{{tx("camo:max-size")}}</label>
+						<input type="number" class="form-control" name="maxSize" id="maxSize" min="0" placeholder="20">
+						<p class="form-text">{{tx("camo:max-size-help")}}</p>
+					</div>
+
+					<!-- Not part of the settings hash: saved through admin.settings.syncCamo, by administrators only. -->
+					<p class="form-text text-warning d-none" id="camo-admin-only">{{tx("camo:admin-only")}}</p>
+					<div class="mb-3">
+						<label class="form-label" for="bin">{{tx("camo:bin")}}</label>
+						<input type="text" class="form-control" id="bin" placeholder="{{tx("camo:bin-placeholder")}}" spellcheck="false">
+						<p class="form-text">{{tx("camo:bin-help")}}</p>
+					</div>
+					<div class="mb-3">
+						<label class="form-label" for="args">{{tx("camo:args")}}</label>
+						<input type="text" class="form-control" id="args" placeholder="{{tx("camo:args-placeholder")}}" spellcheck="false">
+						<p class="form-text">{{tx("camo:args-help")}}</p>
 					</div>
 				</div>
 
 				<div class="mb-4">
-					<h5 class="fw-bold tracking-tight settings-header">NGINX Server Block Generation</h5>
+					<h5 class="fw-bold tracking-tight settings-header">{{tx("camo:nginx")}}</h5>
 
-					<div class="alert alert-warning">
-						If you are using NGINX, this plugin can copy a correctly formatted server block to your clipboard for you to paste it into your config file.
+					<div class="alert alert-warning">{{tx("camo:nginx-help")}}</div>
+					<div class="mb-3">
+						<label class="form-label" for="sslCert">{{tx("camo:ssl-cert")}}</label>
+						<input type="text" class="form-control" name="sslCert" id="sslCert" placeholder="/etc/letsencrypt/live/example.com/fullchain.pem">
 					</div>
 					<div class="mb-3">
-						<label class="form-label" for="sslCert">SSL Certificate Location</label>
-						<input type="text" class="form-control" data-key="sslCert" id="sslCert" placeholder="/etc/letsencrypt/live/example.com/fullchain.pem">
+						<label class="form-label" for="sslKey">{{tx("camo:ssl-key")}}</label>
+						<input type="text" class="form-control" name="sslKey" id="sslKey" placeholder="/etc/letsencrypt/live/example.com/privkey.pem">
 					</div>
-					<div class="mb-3">
-						<label class="form-label" for="sslKey">SSL Certificate Key Location</label>
-						<input type="text" class="form-control" data-key="sslKey" id="sslKey" placeholder="/etc/letsencrypt/live/example.com/privkey.pem">
-					</div>
-					<button type="button" class="btn btn-success nginx">Copy NGINX Server Block</button>
+					<button type="button" class="btn btn-success nginx">{{tx("camo:copy-nginx")}}</button>
 				</div>
 			</form>
 		</div>
