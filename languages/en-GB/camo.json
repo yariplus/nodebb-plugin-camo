@@ -1,0 +1,36 @@
+{
+	"settings": "Camo Plugin Settings",
+	"setup-help": "Setup steps are in the <a href=\"https://github.com/yariplus/nodebb-plugin-camo#setup\">plugin's readme</a>. Images are only rewritten once both a host and a key are set.",
+	"host": "go-camo Host",
+	"host-help": "The public address of your <a href=\"https://github.com/cactus/go-camo\">go-camo</a> server, whether you run it yourself or let this plugin run it (below).",
+	"key": "HMAC Key",
+	"key-help": "Must match the key go-camo was started with. Leave blank and save to generate a secure key.",
+	"https": "Proxy https images.",
+	"https-help": "By default only http images are proxied. Images from this forum and from the go-camo host itself are never proxied.",
+
+	"internal-proxy": "Internal Proxy (go-camo)",
+	"internal-proxy-help": "This plugin can run <a href=\"https://github.com/cactus/go-camo\">go-camo</a> for you, as a separate process from NodeBB, using the key above. Saving these settings (re)starts it, no restart of NodeBB is required. The first time it is switched on, the plugin downloads go-camo from its <a href=\"https://github.com/cactus/go-camo/releases\">releases page</a> and checks the file against a known checksum, which needs access to github.com from this server. It listens on <code>127.0.0.1</code> only, so point a reverse proxy at it (see below) and set the host above to that address.",
+	"use-camo-proxy": "Run go-camo from this plugin.",
+	"port": "Port",
+	"max-size": "Largest image (MB)",
+	"max-size-help": "go-camo refuses images larger than this. 0 means no limit.",
+	"bin": "go-camo Executable",
+	"bin-placeholder": "Downloaded automatically",
+	"bin-help": "Leave blank to use the copy this plugin downloads. To use your own, give a full path such as <code>/usr/local/bin/go-camo</code>, or a command on NodeBB's PATH.",
+	"args": "Extra go-camo Arguments",
+	"args-placeholder": "--timeout=10s --filter-ruleset=/etc/go-camo/rules.txt",
+	"args-help": "Passed to go-camo as they are, separated by spaces. See <code>go-camo --help</code>.",
+	"admin-only": "Only administrators can change the executable and its arguments.",
+
+	"nginx": "NGINX Server Block Generation",
+	"nginx-help": "If you are using NGINX, this plugin can copy a server block to your clipboard for you to paste into your config file.",
+	"ssl-cert": "SSL Certificate Location",
+	"ssl-key": "SSL Certificate Key Location",
+	"copy-nginx": "Copy NGINX Server Block",
+	"nginx-copied": "NGINX server block copied to clipboard.",
+	"nginx-copy-failed": "Could not copy to clipboard.",
+
+	"saved": "Camo settings saved.",
+	"downloaded-go-camo": "Downloaded go-camo %1 to %2",
+	"error-executable-admin-only": "Only administrators can change the go-camo executable and its arguments."
+}

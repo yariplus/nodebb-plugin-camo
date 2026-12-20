@@ -1,5 +1,3 @@
-# <img alt="nodebb-plugin-camo logo" src="https://img.minora.io/banner/git/camo.png" />
-
 # Contributing to nodebb-plugin-camo
 
 Please take a moment to review this document in order to make the contribution

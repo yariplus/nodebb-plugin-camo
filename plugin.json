@@ -3,32 +3,40 @@
   "name": "NodeBB Plugin Camo",
   "description": "Route embedded images through a secure go-camo image proxy",
   "url": "https://github.com/yariplus/nodebb-plugin-camo",
-  "hooks": [{
-    "hook": "static:app.load",
-    "method": "init"
-  },{
-    "hook": "filter:admin.header.build",
-    "method": "addAdminNavigation"
-  }, {
-    "hook": "filter:parse.post",
-    "method": "parsePost",
-    "priority": 100
-  }, {
-    "hook": "filter:parse.raw",
-    "method": "parseRaw",
-    "priority": 100
-  }, {
-    "hook": "filter:parse.signature",
-    "method": "parseSignature",
-    "priority": 100
-  }, {
-    "hook": "filter:parse.aboutme",
-    "method": "parseAboutMe",
-    "priority": 100
-  }],
+  "hooks": [
+    {
+      "hook": "static:app.load",
+      "method": "init"
+    },
+    {
+      "hook": "filter:admin.header.build",
+      "method": "addAdminNavigation"
+    },
+    {
+      "hook": "filter:parse.post",
+      "method": "parsePost",
+      "priority": 100
+    },
+    {
+      "hook": "filter:parse.raw",
+      "method": "parseRaw",
+      "priority": 100
+    },
+    {
+      "hook": "filter:parse.signature",
+      "method": "parseSignature",
+      "priority": 100
+    },
+    {
+      "hook": "filter:parse.aboutme",
+      "method": "parseAboutMe",
+      "priority": 100
+    }
+  ],
   "templates": "./public/templates",
   "modules": {
     "../admin/plugins/camo.js": "./public/js/admin.js"
-  }
+  },
+  "languages": "languages",
+  "defaultLang": "en-GB"
 }
-
