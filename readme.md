@@ -16,6 +16,16 @@ NodeBB 4.15.0 or later. The settings page uses the `tx` template helper added in
 4. go-camo listens on `127.0.0.1` only, so put a reverse proxy in front of it. For NGINX, fill in the certificate paths and use **Copy NGINX Server Block** to get a server block to paste into your config.
 5. Save. Images in posts, signatures, about me text and chat messages now load through go-camo. By default only `http` images are proxied; tick **Proxy https images** to proxy every external image. Images from the forum itself and from the go-camo host are never proxied.
 
+### What is proxied
+
+Images in `<img>` (`src` and `srcset`), `<picture>` sources, video posters and `url()` images in `style` attributes are rewritten, including protocol-relative and other relative forms that point off the forum. Only images go through go-camo: iframes, embeds, audio and video still load from their own servers, as do images NodeBB shows outside parsed content, such as avatars, topic thumbnails and attachments of federated (ActivityPub) posts.
+
+### Security notes
+
+Any user who can post an image can have the forum sign its url, so go-camo will fetch any url a user chooses. go-camo refuses loopback, private (RFC 1918), link-local and other non-public addresses, including through DNS, but it cannot know about internal services on public addresses. If the server can reach such services, add a `--filter-ruleset` file (see the [go-camo docs](https://github.com/cactus/go-camo#configuring)) or run go-camo where it cannot reach them.
+
+Keep the HMAC key secret: anyone who has it can use your go-camo server as an open proxy. Saving with a blank key generates a new one; images in cached posts are re-signed automatically.
+
 The plugin starts go-camo with a 20 MB image size limit, which you can change in the settings. Only administrators can change the go-camo executable and its extra arguments. Users with the delegated **admin:settings** privilege can change the other settings.
 
 ### Tests

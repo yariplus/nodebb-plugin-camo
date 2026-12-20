@@ -125,3 +125,111 @@ test('leaves invalid urls alone', async () => {
   const content = '<img src="http://">'
   assert.strictEqual(await parser.parseRaw(content), content)
 })
+
+// Images must not be able to load from anywhere but the go-camo host.
+const proxied = out => {
+  const urls = []
+  out.replace(/(?:src|srcset|poster|background|style)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi, (m, d, q) => {
+    const value = parser.decodeEntities(d ?? q)
+    value.replace(/(?:https?:)?\/\/[^\s"')]+/g, u => urls.push(u))
+  })
+  return urls
+}
+
+const onlyCamo = (out, { allowNone = false } = {}) => {
+  const urls = proxied(out)
+  assert.ok(allowNone || urls.length > 0, out)
+  for (const u of urls) assert.ok(u.startsWith('https://camo.example.org/'), `${u} in ${out}`)
+}
+
+test('reads attributes in order, so quotes in one value cannot hide the next', async () => {
+  parser.setCamoUrl(camo)
+
+  const out = await parser.parseRaw(`<img alt="a ' src='" src="${url}" title="'">`)
+  assert.ok(out.includes(`src="${signed}"`), out)
+  assert.ok(out.startsWith(`<img alt="a ' src='" `), out)
+})
+
+test('rewrites unquoted attribute values', async () => {
+  parser.setCamoUrl(camo)
+
+  assert.strictEqual(await parser.parseRaw(`<img src=${url} alt=x>`), `<img src="${signed}" alt=x>`)
+})
+
+test('resolves protocol-relative and backslash urls the way the browser does', async () => {
+  parser.setCamoUrl({ ...camo, https: true, baseUrl: 'https://forum.example.com/' })
+
+  onlyCamo(await parser.parseRaw('<img src="//example.com/a.png">'))
+  onlyCamo(await parser.parseRaw('<img src="\\\\example.com/a.png">'))
+  onlyCamo(await parser.parseRaw('<img src="/\\example.com/a.png">'))
+  onlyCamo(await parser.parseRaw('<img src="http&colon;//example.com/a.png">'))
+
+  const local = '<img src="/assets/uploads/a.png">'
+  assert.strictEqual(await parser.parseRaw(local), local)
+})
+
+test('rewrites every srcset candidate, with or without a space after the comma', async () => {
+  parser.setCamoUrl(camo)
+
+  const out = await parser.parseRaw(`<img srcset="${url} 1x,http://example.com/b.png 2x,http://example.com/c.png,, http://example.com/d.png 3x">`)
+  const candidates = out.match(/srcset="([^"]+)"/)[1].split(',').map(c => c.trim()).filter(Boolean)
+  assert.strictEqual(candidates.length, 4, out)
+  assert.strictEqual(candidates[0], `${signed} 1x`)
+  assert.strictEqual(hexOf(candidates[1].split(' ')[0]), 'http://example.com/b.png')
+  assert.ok(candidates[1].endsWith(' 2x'))
+  assert.strictEqual(hexOf(candidates[2]), 'http://example.com/c.png')
+  onlyCamo(out)
+})
+
+test('rewrites <picture> sources and video posters', async () => {
+  parser.setCamoUrl(camo)
+
+  onlyCamo(await parser.parseRaw(`<source srcset="${url}">`))
+  onlyCamo(await parser.parseRaw(`<video poster="${url}"></video>`))
+
+  // <source src> in <video> or <audio> is not an image.
+  const media = `<video><source src="${url}" type="video/mp4"></video>`
+  assert.strictEqual(await parser.parseRaw(media), media)
+})
+
+test('rewrites images in style attributes, on any tag', async () => {
+  parser.setCamoUrl(camo)
+
+  const styles = [
+    `background-image:url(${url})`,
+    `background:URL( '${url}' )`,
+    `background:url(&quot;${url}&quot;)`,
+    `background:u\\72l(${url})`,
+    `background:\\75 rl(${url})`,
+    `background-image:image-set('${url}' 1x)`,
+    `font-family:'a/* '; background:url(${url}) /* '`,
+    `content:'a&#10;; background:url(${url}); '`,
+  ]
+
+  for (const style of styles) {
+    const out = await parser.parseRaw(`<p style="${style}">x</p>`)
+    assert.ok(!/url\(\s*["']?http:\/\/example/i.test(parser.decodeEntities(out)), out)
+    // Either rewritten, or dropped along with a comment.
+    onlyCamo(out, { allowNone: true })
+  }
+
+  const plain = '<p style="color:red">x</p>'
+  assert.strictEqual(await parser.parseRaw(plain), plain)
+})
+
+test('escapes the rewritten value', async () => {
+  parser.setCamoUrl(camo)
+
+  const out = await parser.parseRaw(`<p style="background:url(${url})" class='x'>x</p>`)
+  assert.ok(/^<p style="background:url\(&quot;https:\/\/camo\.example\.org\/[0-9a-f/]+&quot;\)" class='x'>x<\/p>$/.test(out), out)
+})
+
+test('turns rewriting off for a go-camo host that is not an http(s) url', async () => {
+  const content = `<img src="${url}">`
+
+  assert.strictEqual(parser.setCamoUrl({ ...camo, host: 'javascript:alert(1)//' }), false)
+  assert.strictEqual(await parser.parseRaw(content), content)
+
+  assert.strictEqual(parser.setCamoUrl({ ...camo, host: 'https://camo.example.org/"onerror="x' }), true)
+  assert.ok(!(await parser.parseRaw(content)).includes('"onerror'))
+})
