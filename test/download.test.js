@@ -79,7 +79,7 @@ test('does not install an archive with the wrong checksum', { skip: !supported }
   const archive = zlib.gzipSync(tar(tarEntry('go-camo', exe), tarEntry('go-camo.exe', exe)))
 
   await withFetch(async () => ({ ok: true, headers: { get: () => null }, arrayBuffer: async () => archive }), async () => {
-    await assert.rejects(download.ensureBinary(), /does not match its expected checksum/)
+    await assert.rejects(download.ensureBinary(), /Checksum mismatch/)
   })
 
   assert.strictEqual(fs.existsSync(installed), false)
@@ -87,7 +87,7 @@ test('does not install an archive with the wrong checksum', { skip: !supported }
 
 test('reports a failed download and installs nothing', { skip: !supported }, async () => {
   await withFetch(async () => ({ ok: false, status: 404, headers: { get: () => null } }), async () => {
-    await assert.rejects(download.ensureBinary(), /Could not download go-camo \(the server answered 404\)/)
+    await assert.rejects(download.ensureBinary(), /Couldn.t download go-camo \(the server answered 404\)/)
   })
 
   assert.strictEqual(fs.existsSync(installed), false)
