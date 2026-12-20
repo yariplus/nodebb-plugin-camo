@@ -67,19 +67,20 @@ test('administrators can set the executable and its arguments', async () => {
 
   const { bin, args } = await fakes.db.getObject('camo:private')
   assert.deepStrictEqual({ bin, args }, { bin: '/opt/go-camo', args: '--verbose' })
-  assert.deepStrictEqual(await fakes.socketAdmin.settings.getCamo(admin), { bin: '/opt/go-camo', args: '--verbose', canEditExecutable: true })
+  assert.deepStrictEqual(await fakes.socketAdmin.settings.getCamo(admin), { bin: '/opt/go-camo', args: '--verbose', port: 8082, canEditExecutable: true })
 })
 
-test('delegated users can save, but not change the executable', async () => {
+test('delegated users can save, but not change the executable or port', async () => {
   await saveSettings({ key: 'k', useCamoProxy: 'off' })
-  await fakes.db.setObject('camo:private', { bin: '/opt/go-camo', args: '' })
+  await fakes.db.setObject('camo:private', { bin: '/opt/go-camo', args: '', port: '8082' })
 
   await assert.rejects(fakes.socketAdmin.settings.syncCamo(delegate, { bin: '/bin/sh', args: '' }), /error-executable-admin-only/)
   await assert.rejects(fakes.socketAdmin.settings.syncCamo(delegate, { bin: '/opt/go-camo', args: '--prof' }), /error-executable-admin-only/)
-  assert.deepStrictEqual(await fakes.db.getObject('camo:private'), { bin: '/opt/go-camo', args: '' })
+  await assert.rejects(fakes.socketAdmin.settings.syncCamo(delegate, { port: '9000' }), /error-executable-admin-only/)
+  assert.deepStrictEqual(await fakes.db.getObject('camo:private'), { bin: '/opt/go-camo', args: '', port: '8082' })
 
   // Unchanged values, or none at all, are fine.
-  await fakes.socketAdmin.settings.syncCamo(delegate, { bin: '/opt/go-camo', args: '' })
+  await fakes.socketAdmin.settings.syncCamo(delegate, { bin: '/opt/go-camo', args: '', port: '8082' })
   await fakes.socketAdmin.settings.syncCamo(delegate, {})
   await settle()
 
@@ -87,8 +88,8 @@ test('delegated users can save, but not change the executable', async () => {
 })
 
 test('starts go-camo with the size limit and extra arguments', async () => {
-  await saveSettings({ key: 'k', useCamoProxy: 'on', port: '9002', maxSize: '5' })
-  await fakes.db.setObject('camo:private', { bin: '/opt/go-camo', args: '--timeout=10s' })
+  await saveSettings({ key: 'k', useCamoProxy: 'on', maxSize: '5' })
+  await fakes.db.setObject('camo:private', { bin: '/opt/go-camo', args: '--timeout=10s', port: '9002' })
 
   await fakes.socketAdmin.settings.syncCamo(admin, {})
   await settle()
@@ -139,4 +140,41 @@ test('does not proxy images from the forum itself', async () => {
   const own = '<img src="https://forum.example.com/assets/uploads/a.png">'
   assert.strictEqual(await parser.parseRaw(own), own)
   assert.match(await parser.parseRaw('<img src="https://example.com/a.png">'), /camo\.example\.org/)
+})
+
+test('refuses privileged ports and NodeBB\'s own port', async () => {
+  await saveSettings({ key: 'k', useCamoProxy: 'off' })
+
+  for (const port of ['80', '4567', '70000', 'abc']) {
+    await assert.rejects(fakes.socketAdmin.settings.syncCamo(admin, { port }), /error-port/, port)
+  }
+
+  fakes.config.port = ['5000', '5001']
+  try {
+    await assert.rejects(fakes.socketAdmin.settings.syncCamo(admin, { port: '5001' }), /error-port/)
+    // 4567 is only NodeBB's port when nothing else is set.
+    await fakes.socketAdmin.settings.syncCamo(admin, { port: '4567' })
+    assert.strictEqual((await fakes.socketAdmin.settings.getCamo(admin)).port, 4567)
+  } finally {
+    delete fakes.config.port
+  }
+
+  // A bad port saved earlier is reported when the form is saved again.
+  await fakes.db.setObject('camo:private', { port: '4567' })
+  await assert.rejects(fakes.socketAdmin.settings.syncCamo(admin, { port: '4567' }), /error-port/)
+
+  // A blank port means the default.
+  await fakes.socketAdmin.settings.syncCamo(admin, { port: '' })
+  assert.strictEqual((await fakes.socketAdmin.settings.getCamo(admin)).port, 8082)
+  await settle()
+})
+
+test('does not start go-camo on NodeBB\'s own port, even if one was saved', async () => {
+  await saveSettings({ key: 'k', useCamoProxy: 'on' })
+  await fakes.db.setObject('camo:private', { bin: '/opt/go-camo', args: '', port: '4567', migrated: '1' })
+
+  await fakes.socketAdmin.settings.syncCamo(admin, {})
+  await settle()
+
+  assert.strictEqual(spawned.length, 0)
 })

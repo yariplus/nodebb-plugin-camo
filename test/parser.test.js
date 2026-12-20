@@ -233,3 +233,128 @@ test('turns rewriting off for a go-camo host that is not an http(s) url', async 
   assert.strictEqual(parser.setCamoUrl({ ...camo, host: 'https://camo.example.org/"onerror="x' }), true)
   assert.ok(!(await parser.parseRaw(content)).includes('"onerror'))
 })
+
+// The go-camo url for `u`, signed with the test key.
+const sign = u => `https://camo.example.org/${require('crypto').createHmac('sha1', 'test-key').update(u).digest('hex')}/${Buffer.from(u).toString('hex')}`
+const other = 'http://example.com/dog.png'
+
+test('reads CSS escapes once, like the browser', async () => {
+  parser.setCamoUrl(camo)
+
+  // `\5c ` is a backslash, so this is not url(): it must stay as written,
+  // not be decoded into something the browser would read as url().
+  const twice = `<p style="background:u\\5c 72l(${url})">x</p>`
+  assert.strictEqual(await parser.parseRaw(twice), twice)
+
+  // An escaped newline continues a string.
+  const out = await parser.parseRaw(`<p style="background:image-set('a\\\n' 2x, '${url}' 1x)">x</p>`)
+  assert.strictEqual(out, `<p style="background:image-set('a\\\n' 2x, &quot;${signed}&quot; 1x)">x</p>`)
+
+  // An unescaped one ends it, and the rest is read as CSS again.
+  assert.strictEqual(
+    await parser.parseRaw(`<p style="content:'a\n; background:url(${url})">x</p>`),
+    `<p style="content:'a\n; background:url(&quot;${signed}&quot;)">x</p>`
+  )
+
+  // A url() that runs to the end takes the rest with it.
+  assert.strictEqual(await parser.parseRaw(`<p style="background:url(${url};color:red">x</p>`), `<p style="background:url(&quot;${sign(url + ';color:red')}&quot;)">x</p>`)
+})
+
+test('rewrites <style> elements', async () => {
+  parser.setCamoUrl(camo)
+
+  assert.strictEqual(
+    await parser.parseRaw(`<style>p { background: url(${url}) } @import "${other}";</style>`),
+    `<style>p { background: url("${signed}") } @import "${sign(other)}";</style>`
+  )
+})
+
+test('splits srcset candidates the way the browser does', async () => {
+  parser.setCamoUrl(camo)
+
+  // Parentheses in descriptors don't nest.
+  assert.strictEqual(await parser.parseRaw(`<img srcset="/a.png 1x((), ${url} 2x">`), `<img srcset="/a.png 1x((), ${signed} 2x">`)
+  // Trailing commas end a candidate, but a comma inside a url doesn't.
+  assert.strictEqual(await parser.parseRaw(`<img srcset="${url},, ${other} 2x">`), `<img srcset="${signed},, ${sign(other)} 2x">`)
+  assert.strictEqual(await parser.parseRaw(`<img srcset="${url},${other}">`), `<img srcset="${sign(`${url},${other}`)}">`)
+})
+
+test('finds tags after comments, end tags and other markup the way the browser does', async () => {
+  parser.setCamoUrl(camo)
+
+  const cases = [
+    [`<!--><img src="${url}">`, `<!--><img src="${signed}">`],
+    [`<!---><img src="${url}">`, `<!---><img src="${signed}">`],
+    [`<!-- --!><img src="${url}">`, `<!-- --!><img src="${signed}">`],
+    [`<!x <img alt="> <img src="${url}"> ">`, `<!x <img alt="> <img src="${signed}"> ">`],
+    [`<?x <img alt="> <img src="${url}"> ">`, `<?x <img alt="> <img src="${signed}"> ">`],
+    [`</p a='<img alt="'> <img src="${url}"> ">`, `</p a='<img alt="'> <img src="${signed}"> ">`],
+    [`<textarea><img alt="</textarea><img src="${url}">">`, `<textarea><img alt="</textarea><img src="${signed}">">`],
+    [`<title><b title="</TITLE ><img src="${url}">">`, `<title><b title="</TITLE ><img src="${signed}">">`],
+    [`<iframe><img alt="</iframe><img src="${url}">">`, `<iframe><img alt="</iframe><img src="${signed}">">`],
+    [`<image src="${url}">`, `<image src="${signed}">`],
+    [`<IMG/SRC="${url}">`, `<IMG/SRC="${signed}">`],
+  ]
+  for (const [content, expected] of cases) assert.strictEqual(await parser.parseRaw(content), expected)
+
+  // Text inside comments and raw text elements doesn't load anything.
+  for (const content of [`<!-- <img src="${url}"> -->`, `<textarea><img src="${url}"></textarea>`, `<!DOCTYPE html "<img src=${url}>">`]) {
+    assert.strictEqual(await parser.parseRaw(content), content)
+  }
+})
+
+test('turns markup it cannot follow into text', async () => {
+  parser.setCamoUrl(camo)
+
+  // Left open at the end, these would swallow the page after them.
+  assert.strictEqual(await parser.parseRaw(`<p>a</p><img src=${url} alt="`), `<p>a</p>&lt;img src=${url} alt="`)
+  assert.strictEqual(await parser.parseRaw(`<img src=${url}`), `&lt;img src=${url}`)
+  assert.strictEqual(await parser.parseRaw(`<!-- <img src="${url}">`), `&lt;!-- &lt;img src="${url}">`)
+  assert.strictEqual(await parser.parseRaw(`<textarea><img src="${url}">`), `&lt;textarea>&lt;img src="${url}">`)
+
+  // Elements that change how the rest is read, or where relative urls point.
+  for (const tag of ['svg', 'math', 'script', 'noscript', 'select', 'base', 'plaintext']) {
+    assert.strictEqual(await parser.parseRaw(`<${tag} x="y"><img src="${url}">`), `&lt;${tag} x="y"><img src="${signed}">`)
+  }
+})
+
+test('rewrites body and table backgrounds, links and srcdoc', async () => {
+  parser.setCamoUrl(camo)
+
+  assert.strictEqual(await parser.parseRaw(`<body background=${url}>`), `<body background="${signed}">`)
+  assert.strictEqual(await parser.parseRaw(`<link rel="preconnect" href="${url}">`), `<link rel="preconnect" href="${signed}">`)
+  assert.strictEqual(await parser.parseRaw(`<input type="image" src="${url}">`), `<input type="image" src="${signed}">`)
+  assert.strictEqual(
+    await parser.parseRaw(`<iframe srcdoc="<img src=&quot;${url}&quot;>"></iframe>`),
+    `<iframe srcdoc="&lt;img src=&quot;${signed}&quot;&gt;"></iframe>`
+  )
+})
+
+test('writes back the value it read, so the browser cannot decode it differently', async () => {
+  parser.setCamoUrl(camo)
+
+  // Unknown references stay text, in the attribute too.
+  assert.strictEqual(await parser.parseRaw('<img src="/a.png?x&unknown;">'), '<img src="/a.png?x&amp;unknown;">')
+  // Already escaped values are left as they are.
+  const escaped = '<img src="/a.png?a=1&amp;b=&quot;2&quot;" alt="&lt;3">'
+  assert.strictEqual(await parser.parseRaw(escaped), escaped)
+  // Numeric references in 0x80-0x9F are windows-1252, as in browsers.
+  assert.strictEqual(parser.decodeEntities('&#x80;&#0;&#xD800;&amp=&amp/'), '\u20ac\ufffd\ufffd&amp=&/')
+})
+
+test('ignores attribute names that exist on every object', async () => {
+  parser.setCamoUrl(camo)
+
+  const out = await parser.parseRaw(`<img __proto__="x" constructor="y" src="${url}">`)
+  assert.strictEqual(out, `<img __proto__="x" constructor="y" src="${signed}">`)
+})
+
+test('takes linear time on long attribute values', async () => {
+  parser.setCamoUrl(camo)
+
+  const started = Date.now()
+  await parser.parseRaw(`<img srcset="x${','.repeat(200000)}x">`)
+  await parser.parseRaw(`<p style="background:url(${' '.repeat(200000)}x">x</p>`)
+  await parser.parseRaw('<a '.repeat(100000))
+  assert.ok(Date.now() - started < 1000, `took ${Date.now() - started}ms`)
+})

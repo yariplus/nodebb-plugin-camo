@@ -38,6 +38,7 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
     const $host = $('#host')
     const $bin = $('#bin')
     const $args = $('#args')
+    const $port = $('#port')
 
     // Normalise "camo.example.tld" to "https://camo.example.tld/".
     function validateInputs () {
@@ -50,14 +51,16 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
 
     settings.load('camo', $form)
 
-    // The executable and its arguments are kept apart from the other settings.
+    // The executable, its arguments and the port are kept apart from the other settings.
     socket.emit('admin.settings.getCamo', {}, function (err, data) {
       if (err) return alerts.error(err)
       $bin.val(data.bin)
       $args.val(data.args)
+      $port.val(data.port)
       if (!data.canEditExecutable) {
         $bin.prop('disabled', true)
         $args.prop('disabled', true)
+        $port.prop('disabled', true)
         $('#camo-admin-only').removeClass('d-none')
       }
     })
@@ -75,7 +78,7 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
           return alerts.error(err)
         }
 
-        const data = $bin.prop('disabled') ? {} : { bin: $bin.val(), args: $args.val() }
+        const data = $bin.prop('disabled') ? {} : { bin: $bin.val(), args: $args.val(), port: $port.val() }
 
         socket.emit('admin.settings.syncCamo', data, function (err, result) {
           $save.prop('disabled', false)

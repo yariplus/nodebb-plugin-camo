@@ -12,6 +12,7 @@
 	"internal-proxy-help": "The plugin can run <a href=\"https://github.com/cactus/go-camo\">go-camo</a> for you alongside NodeBB, using the key above. Saving restarts it, so there's no need to restart NodeBB. The first time you turn it on, the plugin grabs go-camo from its <a href=\"https://github.com/cactus/go-camo/releases\">releases page</a> and checks the checksum, so this server needs to be able to reach github.com. go-camo only listens on <code>127.0.0.1</code>: put a reverse proxy in front of it (see below) and use that address as the host above.",
 	"use-camo-proxy": "Run go-camo from this plugin.",
 	"port": "Port",
+	"port-help": "The port go-camo listens on, from 1024 to 65535. It can't be NodeBB's own port.",
 	"max-size": "Largest image (MB)",
 	"max-size-help": "go-camo won't fetch images bigger than this. Use 0 for no limit.",
 	"bin": "go-camo Executable",
@@ -20,7 +21,7 @@
 	"args": "Extra go-camo Arguments",
 	"args-placeholder": "--timeout=10s --filter-ruleset=/etc/go-camo/rules.txt",
 	"args-help": "Passed straight to go-camo, separated by spaces. See <code>go-camo --help</code> for options.",
-	"admin-only": "Only administrators can change the executable and its arguments.",
+	"admin-only": "Only administrators can change the port, the executable and its arguments.",
 
 	"nginx": "NGINX Server Block Generation",
 	"nginx-help": "Using NGINX? Fill in your certificate paths and copy a ready-made server block to paste into your config.",
@@ -32,5 +33,6 @@
 
 	"saved": "Camo settings saved.",
 	"downloaded-go-camo": "Downloaded go-camo %1 to %2",
-	"error-executable-admin-only": "Only administrators can change the go-camo executable and its arguments."
+	"error-executable-admin-only": "Only administrators can change the go-camo port, executable and arguments.",
+	"error-port": "Pick a port for go-camo from 1024 to 65535 that NodeBB itself doesn't use."
 }
