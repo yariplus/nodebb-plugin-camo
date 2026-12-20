@@ -3,8 +3,8 @@
 define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (settings, alerts, translator) {
   const ACP = {}
 
-  // go-camo listens on 127.0.0.1 only, so proxy_pass names that address and
-  // not localhost, which can resolve to ::1 first.
+  // Use 127.0.0.1 rather than localhost, which can resolve to ::1 first, and
+  // go-camo only listens on IPv4 loopback.
   const nginxTemplate = [
     'server {',
     '    listen 443 ssl;',
@@ -66,7 +66,7 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
       ev.preventDefault()
       validateInputs()
 
-      // The first save with the internal proxy on downloads go-camo, which can take a while.
+      // First save with the proxy on downloads go-camo, which can take a bit.
       const $save = $(this).prop('disabled', true)
 
       settings.save('camo', $form, function (err) {
