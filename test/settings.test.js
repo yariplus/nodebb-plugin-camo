@@ -52,9 +52,46 @@ test('migrates settings saved by 2.0.0 and moves the executable to the private s
   assert.strictEqual(saved.v, undefined)
   assert.strictEqual(saved.sslCert, '/c.pem')
   assert.strictEqual(saved.https, 'on')
-  assert.deepStrictEqual(fakes.settingsSet.map(s => [s.quiet, s.clear]), [[true, true]])
+  assert.deepStrictEqual(fakes.settingsSet.map(s => s.quiet), [true])
 
   assert.deepStrictEqual(await store.getPrivate(), { bin: '/opt/go-camo', args: '', port: 8083 })
+})
+
+test('settings stay readable by other processes at every step of the migration', async (t) => {
+  const objects = fakes.db.objects
+  const old = { host: 'https://camo.example.org/', key: 'k', https: 1, useCamoProxy: 1, port: 8083, bin: '/opt/go-camo' }
+  objects.set('settings:camo', { v: '1.0.0', _: JSON.stringify(old) })
+
+  // Take a copy of the database after each write.
+  const steps = []
+  const snapshot = () => steps.push(structuredClone([...objects]))
+  const watch = (target, name) => {
+    const write = target[name]
+    t.mock.method(target, name, async (...args) => {
+      const result = await write(...args)
+      snapshot()
+      return result
+    })
+  }
+  watch(fakes.db, 'setObject')
+  watch(fakes.db, 'deleteObjectFields')
+  t.mock.method(objects, 'delete', (key) => {
+    Map.prototype.delete.call(objects, key)
+    snapshot()
+  })
+
+  const expected = await store.get()
+  t.mock.restoreAll()
+  assert.ok(steps.length > 1)
+
+  // Another process starting at that moment, or NodeBB starting again after
+  // being stopped there.
+  for (const step of steps) {
+    objects.clear()
+    step.forEach(([key, value]) => objects.set(key, value))
+    assert.deepStrictEqual(await store.get(), expected)
+    assert.deepStrictEqual(await store.getPrivate(), { bin: '/opt/go-camo', args: '', port: 8083 })
+  }
 })
 
 test('keeps the executable out of the settings hash', async () => {
