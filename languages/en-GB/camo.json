@@ -20,7 +20,7 @@
 	"bin-help": "Leave blank to use the copy the plugin downloads. To use your own, enter a full path like <code>/usr/local/bin/go-camo</code> or a command on NodeBB's PATH.",
 	"args": "Extra go-camo Arguments",
 	"args-placeholder": "--timeout=10s --filter-ruleset=/etc/go-camo/rules.txt",
-	"args-help": "Passed straight to go-camo, separated by spaces. See <code>go-camo --help</code> for options.",
+	"args-help": "Passed straight to go-camo, separated by spaces. Put quotes around a value that has spaces in it. See <code>go-camo --help</code> for options.",
 	"admin-only": "Only administrators can change the port, the executable and its arguments.",
 
 	"nginx": "NGINX Server Block Generation",
@@ -34,5 +34,6 @@
 	"saved": "Camo settings saved.",
 	"downloaded-go-camo": "Downloaded go-camo %1 to %2",
 	"error-executable-admin-only": "Only administrators can change the go-camo port, executable and arguments.",
+	"error-host": "The go-camo host isn't a valid web address, so images won't be proxied.",
 	"error-port": "Pick a port for go-camo from 1024 to 65535 that NodeBB itself doesn't use."
 }

@@ -40,7 +40,13 @@ const pubsub = new EventEmitter()
 pubsub.publish = (event, data) => pubsub.emit(event, data)
 
 const admins = new Set()
-const postCache = { resets: 0, reset () { postCache.resets++ } }
+const cachedPosts = new Map()
+const cache = { set (key, value) { cachedPosts.set(key, value) } }
+const postCache = { resets: 0, reset () { postCache.resets++ }, getOrCreate: () => cache }
+
+// What was sent to socket rooms, as [room, event, data].
+const emitted = []
+const sockets = { in: room => ({ emit (event, data) { emitted.push([room, event, data]) } }) }
 
 const fakes = {
   db,
@@ -49,6 +55,9 @@ const fakes = {
   pubsub,
   admins,
   postCache,
+  cachedPosts,
+  sockets,
+  emitted,
   config,
   routes: [],
   socketAdmin: { settings: {} },
@@ -64,6 +73,7 @@ const modules = {
   './src/cache': { del () {} },
   './src/pubsub': pubsub,
   './src/posts/cache': postCache,
+  './src/socket.io': sockets,
   './src/socket.io/admin': fakes.socketAdmin,
   './src/privileges': fakes.privileges,
   './src/user': fakes.user,

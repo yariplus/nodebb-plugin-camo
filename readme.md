@@ -18,7 +18,11 @@ NodeBB 4.15.0 or later. The settings page uses the `tx` template helper added in
 
 ### What is proxied
 
-Images in `<img>` (`src` and `srcset`), `<picture>` sources, video posters, image inputs, `background` attributes, `<link>` tags, iframe `srcdoc` documents, and `url()`, `image-set()` and other CSS images in `style` attributes and `<style>` elements are rewritten, including protocol-relative and other relative forms that point off the forum. Only images go through go-camo: iframes, embeds, audio and video still load from their own servers, as do images NodeBB shows outside parsed content, such as avatars, topic thumbnails and attachments of federated (ActivityPub) posts.
+Images in `<img>` (`src` and `srcset`), `<picture>` sources, video posters, image inputs, `background` attributes, `<link>` tags, iframe `srcdoc` documents, and `url()`, `image-set()` and other CSS images in `style` attributes and `<style>` elements are rewritten, including protocol-relative and other relative forms that point off the forum. Only images go through go-camo: iframes, embeds, audio and video still load from their own servers, as do images NodeBB shows outside parsed content, such as avatars and topic thumbnails. The previews made by nodebb-plugin-link-preview are covered, including those of attachments to federated (ActivityPub) posts.
+
+Posts sent to other servers over ActivityPub keep their original image urls. Those servers fetch the images themselves, and many only show an image if its url ends in an image extension.
+
+go-camo refuses a few kinds of url, such as hostnames with an underscore and urls with a user name in them. Those images don't load.
 
 Content is read the way a browser reads it, HTML and CSS escapes included. NodeBB's sanitizer normally removes anything unusual first, but if other markup gets through, the plugin errs on the side of showing it as text: inline SVG and MathML, `<script>`, `<noscript>`, `<select>`, `<base>`, `<plaintext>` and `<frameset>` tags, and anything left unclosed at the end of a post.
 

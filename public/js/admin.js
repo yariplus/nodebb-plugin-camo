@@ -7,8 +7,8 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
   // go-camo only listens on IPv4 loopback.
   const nginxTemplate = [
     'server {',
-    '    listen 443 ssl;',
-    '    listen [::]:443 ssl;',
+    '    listen <listen> ssl;',
+    '    listen [::]:<listen> ssl;',
     '    server_name <domain>;',
     '    access_log off;',
     '',
@@ -32,6 +32,22 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
     '',
   ].join('\n')
 
+  // Browsers only have navigator.clipboard on https pages and localhost, and
+  // admins may well set this up before the forum has a certificate.
+  function copyText (text) {
+    if (navigator.clipboard) return navigator.clipboard.writeText(text)
+
+    const area = document.createElement('textarea')
+    area.value = text
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    const copied = document.execCommand('copy')
+    area.remove()
+    return copied ? Promise.resolve() : Promise.reject(new Error('copy failed'))
+  }
+
   ACP.init = function () {
     const $form = $('#camo')
     const $key = $('#key')
@@ -46,8 +62,7 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
       let host = $host.val().trim()
       if (!host) return
       if (!/^https?:\/\//i.test(host)) host = 'https://' + host
-      if (!host.endsWith('/')) host += '/'
-      $host.val(host)
+      $host.val(host.replace(/\/*$/, '/'))
     }
 
     // Saving a form that hasn't been filled in yet would erase the settings, so
@@ -101,8 +116,9 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
         socket.emit('admin.settings.syncCamo', data, function (err, result) {
           $save.prop('disabled', false)
           if (err) return alerts.error(err)
-          // The server generates a key if it was left blank.
-          if (result && result.key) $key.val(result.key)
+          // The server generates a key if it was left blank. Don't touch one that
+          // was typed in while we were waiting.
+          if (result && result.key && !$key.val().trim()) $key.val(result.key)
           if (result && result.goCamo && result.goCamo.downloaded) {
             alerts.success(translator.compile('camo:downloaded-go-camo', result.goCamo.version, result.goCamo.path))
           } else {
@@ -119,23 +135,24 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
       try {
         url = new URL($host.val())
       } catch (err) {
-        url = { hostname: '<domain>', pathname: '/' }
+        url = { hostname: '<domain>', port: '', pathname: '/' }
       }
 
       const values = {
         cert: $('#sslCert').val(),
         key: $('#sslKey').val(),
+        listen: url.port || '443',
         domain: url.hostname,
         path: url.pathname,
         port: $('#port').val() || '8082',
       }
 
       // A replacer function, so that `$` in a value is taken literally.
-      const block = nginxTemplate.replace(/<(cert|key|domain|path|port)>/g, function (match, name) {
+      const block = nginxTemplate.replace(/<(listen|cert|key|domain|path|port)>/g, function (match, name) {
         return values[name]
       })
 
-      navigator.clipboard.writeText(block).then(function () {
+      copyText(block).then(function () {
         alerts.success('[[camo:nginx-copied]]')
       }, function () {
         alerts.error('[[camo:nginx-copy-failed]]')

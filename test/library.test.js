@@ -132,6 +132,30 @@ test('clears the post cache when the host, key or https setting changes', async 
   assert.strictEqual(fakes.postCache.resets, resets + 2)
 })
 
+test('covers posts that link-preview puts in the cache and the open topic itself', async () => {
+  await saveSettings({ host: 'https://camo.example.org/', key: 'k', useCamoProxy: 'off' })
+  await fakes.socketAdmin.settings.syncCamo(admin, {})
+  await settle()
+
+  const content = '<img src="http://example.com/a.png">'
+  const expected = await parser.parseRaw(content)
+  assert.notStrictEqual(expected, content)
+
+  const cache = fakes.postCache.getOrCreate()
+  cache.set('5|default', content)
+  cache.set('https://other.example/post/6|default', content)
+  cache.set('5|activitypub.note', content)
+  assert.deepStrictEqual([...fakes.cachedPosts.values()], [expected, expected, content])
+
+  const post = { pid: 5, content }
+  fakes.sockets.in('topic_1').emit('event:post_edited', { post, topic: {} })
+  fakes.sockets.in('topic_1').emit('event:other', { post })
+  assert.deepStrictEqual(fakes.emitted, [
+    ['topic_1', 'event:post_edited', { post: { pid: 5, content: expected }, topic: {} }],
+    ['topic_1', 'event:other', { post }],
+  ])
+})
+
 test('does not proxy images from the forum itself', async () => {
   await saveSettings({ host: 'https://camo.example.org/', key: 'a', https: 'on', useCamoProxy: 'off' })
   await fakes.socketAdmin.settings.syncCamo(admin, {})
@@ -166,6 +190,15 @@ test('refuses privileged ports and NodeBB\'s own port', async () => {
   // A blank port means the default.
   await fakes.socketAdmin.settings.syncCamo(admin, { port: '' })
   assert.strictEqual((await fakes.socketAdmin.settings.getCamo(admin)).port, 8082)
+  await settle()
+})
+
+test('reports a host that is not a web address', async () => {
+  await saveSettings({ host: 'my camo', key: 'k', useCamoProxy: 'off' })
+  await assert.rejects(fakes.socketAdmin.settings.syncCamo(admin, {}), /error-host/)
+
+  await saveSettings({ host: 'camo.example.org', key: 'k', useCamoProxy: 'off' })
+  await fakes.socketAdmin.settings.syncCamo(admin, {})
   await settle()
 })
 

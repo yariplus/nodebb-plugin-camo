@@ -10,7 +10,7 @@
 					<div class="alert alert-warning">{{tx("camo:setup-help")}}</div>
 					<div class="mb-3">
 						<label class="form-label" for="host">{{tx("camo:host")}}</label>
-						<input type="text" class="form-control" name="host" id="host" placeholder="https://camo.example.tld/">
+						<input type="url" class="form-control" name="host" id="host" placeholder="https://camo.example.tld/">
 						<p class="form-text">{{tx("camo:host-help")}}</p>
 					</div>
 					<div class="mb-3">

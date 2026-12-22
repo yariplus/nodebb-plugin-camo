@@ -31,6 +31,11 @@
       "hook": "filter:parse.aboutme",
       "method": "parseAboutMe",
       "priority": 100
+    },
+    {
+      "hook": "filter:messaging.getMessages",
+      "method": "parseMessages",
+      "priority": 100
     }
   ],
   "templates": "./public/templates",
