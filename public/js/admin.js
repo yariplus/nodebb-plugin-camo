@@ -15,10 +15,10 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
     '    ssl_certificate           <cert>;',
     '    ssl_certificate_key       <key>;',
     '',
-    '    location / {',
+    '    location <path> {',
     '        proxy_redirect                   off;',
     '        proxy_http_version               1.1;',
-    '        proxy_pass                       http://127.0.0.1:<port>;',
+    '        proxy_pass                       http://127.0.0.1:<port>/;',
     '    }',
     '}',
     '',
@@ -39,17 +39,31 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
     const $bin = $('#bin')
     const $args = $('#args')
     const $port = $('#port')
+    const $save = $('#save')
 
     // Normalise "camo.example.tld" to "https://camo.example.tld/".
     function validateInputs () {
       let host = $host.val().trim()
       if (!host) return
-      if (!/^https?:\/\//.test(host)) host = 'https://' + host
+      if (!/^https?:\/\//i.test(host)) host = 'https://' + host
       if (!host.endsWith('/')) host += '/'
       $host.val(host)
     }
 
-    settings.load('camo', $form)
+    // Saving a form that hasn't been filled in yet would erase the settings, so
+    // Save stays off until both loads are done, and if either fails.
+    let loading = 2
+    $save.prop('disabled', true)
+
+    function loaded () {
+      loading--
+      if (!loading) $save.prop('disabled', false)
+    }
+
+    settings.load('camo', $form, function (err) {
+      if (err) return alerts.error(err)
+      loaded()
+    })
 
     // The executable, its arguments and the port are kept apart from the other settings.
     socket.emit('admin.settings.getCamo', {}, function (err, data) {
@@ -63,14 +77,18 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
         $port.prop('disabled', true)
         $('#camo-admin-only').removeClass('d-none')
       }
+      loaded()
     })
 
-    $('#save').on('click', function (ev) {
+    $save.on('click', function (ev) {
       ev.preventDefault()
       validateInputs()
 
+      // settings.save() never calls back when a field is invalid.
+      if (!$form.get(0).reportValidity()) return
+
       // First save with the proxy on downloads go-camo, which can take a bit.
-      const $save = $(this).prop('disabled', true)
+      $save.prop('disabled', true)
 
       settings.save('camo', $form, function (err) {
         if (err) {
@@ -97,15 +115,23 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
     $form.find('.nginx').on('click', function () {
       validateInputs()
 
+      let url
+      try {
+        url = new URL($host.val())
+      } catch (err) {
+        url = { hostname: '<domain>', pathname: '/' }
+      }
+
       const values = {
         cert: $('#sslCert').val(),
         key: $('#sslKey').val(),
-        domain: $host.val().replace(/(?:https?:)?\/\/|\//g, ''),
+        domain: url.hostname,
+        path: url.pathname,
         port: $('#port').val() || '8082',
       }
 
       // A replacer function, so that `$` in a value is taken literally.
-      const block = nginxTemplate.replace(/<(cert|key|domain|port)>/g, function (match, name) {
+      const block = nginxTemplate.replace(/<(cert|key|domain|path|port)>/g, function (match, name) {
         return values[name]
       })
 
