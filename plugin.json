@@ -18,6 +18,11 @@
       "priority": 100
     },
     {
+      "hook": "filter:parse.post",
+      "method": "notePost",
+      "priority": 100000
+    },
+    {
       "hook": "filter:parse.raw",
       "method": "parseRaw",
       "priority": 100
@@ -30,6 +35,11 @@
     {
       "hook": "filter:parse.aboutme",
       "method": "parseAboutMe",
+      "priority": 100
+    },
+    {
+      "hook": "filter:messaging.getMessages",
+      "method": "parseMessages",
       "priority": 100
     }
   ],

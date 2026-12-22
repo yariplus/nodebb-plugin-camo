@@ -11,14 +11,18 @@ NodeBB 4.15.0 or later. The settings page uses the `tx` template helper added in
 ### Setup
 
 1. Pick a public address for go-camo, such as `https://camo.example.com/`, and point its DNS at your server.
-2. In the admin control panel, open **Plugins > Camo** and enter that address as the **go-camo Host**. Leave the **HMAC Key** blank: saving generates one.
+2. In the admin control panel, open **Plugins > Camo**, leave the **HMAC Key** blank and save. That generates a key.
 3. Either run go-camo yourself with the same key (`GOCAMO_HMAC=<key> go-camo --listen=127.0.0.1:8082`), or tick **Run go-camo from this plugin** and save. The first time, the plugin downloads go-camo 3.1 from its [releases page](https://github.com/cactus/go-camo/releases), checks the archive against a pinned SHA256 and saves the executable to a `go-camo` folder in NodeBB's install directory, where it survives plugin updates. This needs access to github.com from the server and works on Linux (x64, arm64), macOS (arm64), FreeBSD (x64) and Windows (x64). On other platforms, or to use your own copy, set the executable's location in the plugin settings instead.
-4. go-camo listens on `127.0.0.1` only, so put a reverse proxy in front of it. For NGINX, fill in the certificate paths and use **Copy NGINX Server Block** to get a server block to paste into your config.
-5. Save. Images in posts, signatures, about me text and chat messages now load through go-camo. By default only `http` images are proxied; tick **Proxy https images** to proxy every external image. Images from the forum itself and from the go-camo host are never proxied.
+4. go-camo listens on `127.0.0.1` only, so put a reverse proxy in front of it. For NGINX, enter the address from step 1 as the **go-camo Host**, fill in the certificate paths and use **Copy NGINX Server Block** to get a server block to paste into your config. `curl -I https://camo.example.com/healthcheck` should then answer with a 200 status.
+5. Save with the **go-camo Host** filled in. Images in posts, signatures, about me text and chat messages now load through go-camo. By default only `http` images are proxied; tick **Proxy https images** to proxy every external image. Images from the forum itself and from the go-camo host are never proxied.
 
 ### What is proxied
 
-Images in `<img>` (`src` and `srcset`), `<picture>` sources, video posters, image inputs, `background` attributes, `<link>` tags, iframe `srcdoc` documents, and `url()`, `image-set()` and other CSS images in `style` attributes and `<style>` elements are rewritten, including protocol-relative and other relative forms that point off the forum. Only images go through go-camo: iframes, embeds, audio and video still load from their own servers, as do images NodeBB shows outside parsed content, such as avatars, topic thumbnails and attachments of federated (ActivityPub) posts.
+Images in `<img>` (`src` and `srcset`), `<picture>` sources, video posters, image inputs, `background` attributes, `<link>` tags, iframe `srcdoc` documents, and `url()`, `image-set()` and other CSS images in `style` attributes and `<style>` elements are rewritten, including protocol-relative and other relative forms that point off the forum. Only images go through go-camo: iframes, embeds, audio and video still load from their own servers, as do images NodeBB shows outside parsed content, such as avatars and topic thumbnails. The previews made by nodebb-plugin-link-preview are covered, including those of attachments to federated (ActivityPub) posts.
+
+Posts sent to other servers over ActivityPub keep their original image urls. Those servers fetch the images themselves, and many only show an image if its url ends in an image extension. About me texts and category descriptions are sent with go-camo urls, as NodeBB doesn't tell the plugin who they are for.
+
+go-camo refuses a few kinds of url, such as hostnames with an underscore and urls with a user name in them. Those images don't load.
 
 Content is read the way a browser reads it, HTML and CSS escapes included. NodeBB's sanitizer normally removes anything unusual first, but if other markup gets through, the plugin errs on the side of showing it as text: inline SVG and MathML, `<script>`, `<noscript>`, `<select>`, `<base>`, `<plaintext>` and `<frameset>` tags, and anything left unclosed at the end of a post.
 

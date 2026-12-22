@@ -3,19 +3,19 @@
 
 	<div class="row m-0">
 		<div id="spy-container" class="col-12 col-md-8 px-0 mb-4" tabindex="0">
-			<form role="form" id="camo">
+			<form role="form" id="camo" autocomplete="off">
 				<div class="mb-4">
 					<h5 class="fw-bold tracking-tight settings-header">{{tx("camo:settings")}}</h5>
 
 					<div class="alert alert-warning">{{tx("camo:setup-help")}}</div>
 					<div class="mb-3">
 						<label class="form-label" for="host">{{tx("camo:host")}}</label>
-						<input type="text" class="form-control" name="host" id="host" placeholder="https://camo.example.tld/">
+						<input type="url" class="form-control" name="host" id="host" placeholder="https://camo.example.tld/">
 						<p class="form-text">{{tx("camo:host-help")}}</p>
 					</div>
 					<div class="mb-3">
 						<label class="form-label" for="key">{{tx("camo:key")}}</label>
-						<input type="text" class="form-control" name="key" id="key" autocomplete="off" spellcheck="false">
+						<input type="text" class="form-control" name="key" id="key" spellcheck="false">
 						<p class="form-text">{{tx("camo:key-help")}}</p>
 					</div>
 					<div class="mb-3 form-check">

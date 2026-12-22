@@ -25,6 +25,41 @@ test('accepts a host with a trailing slash', async () => {
   parser.setCamoUrl({ ...camo, host: 'https://camo.example.org/' })
 
   assert.strictEqual(await parser.parseRaw(`<img src="${url}">`), `<img src="${signed}">`)
+
+  // go-camo answers 404 to a double slash.
+  parser.setCamoUrl({ ...camo, host: 'https://camo.example.org//' })
+  assert.strictEqual(await parser.parseRaw(`<img src="${url}">`), `<img src="${signed}">`)
+})
+
+test('keeps the url fragment outside the signed part', async () => {
+  parser.setCamoUrl(camo)
+
+  assert.strictEqual(await parser.parseRaw(`<img src="${url}#icon">`), `<img src="${signed}#icon">`)
+})
+
+test('leaves posts for other servers alone', async () => {
+  parser.setCamoUrl(camo)
+  const content = `<img src="${url}">`
+
+  for (const type of ['activitypub.note', 'activitypub.article', 'markdown']) {
+    assert.strictEqual((await parser.parsePost({ postData: { content }, type })).postData.content, content, type)
+  }
+  assert.strictEqual((await parser.parsePost({ postData: { content }, type: 'default' })).postData.content, `<img src="${signed}">`)
+})
+
+test('rewrites chat messages from other servers', async () => {
+  parser.setCamoUrl(camo)
+  const content = `<img src="${url}">`
+
+  const { messages } = await parser.parseMessages({ messages: [
+    { mid: 'https://other.example/message/1', content },
+    { mid: 12, content }, // NodeBB already ran the parse hooks on this one.
+    null,
+  ] })
+
+  assert.strictEqual(messages[0].content, `<img src="${signed}">`)
+  assert.strictEqual(messages[1].content, content)
+  assert.strictEqual(await parser.parseMessages(undefined), undefined)
 })
 
 test('rewrites posts, signatures and about me text', async () => {
