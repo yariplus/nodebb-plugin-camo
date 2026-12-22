@@ -18,6 +18,11 @@
       "priority": 100
     },
     {
+      "hook": "filter:parse.post",
+      "method": "notePost",
+      "priority": 100000
+    },
+    {
       "hook": "filter:parse.raw",
       "method": "parseRaw",
       "priority": 100

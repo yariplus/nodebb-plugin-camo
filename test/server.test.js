@@ -7,17 +7,20 @@ const fs = require('fs')
 const path = require('path')
 const { test, afterEach } = require('node:test')
 
-const { baseDir } = require('./helpers')
+const { baseDir, fakes } = require('./helpers')
 
 const realSpawn = childProcess.spawn
 
 // Replace spawn before lib/server.js picks it up.
 const spawned = []
+let noStreams = false
 childProcess.spawn = (bin, args, options) => {
   if (bin === '/spawn-throws') throw new TypeError('The argument \'options.env\' must be a string without null bytes')
   const child = new EventEmitter()
-  child.stdout = new EventEmitter()
-  child.stderr = new EventEmitter()
+  if (!noStreams) { // As when the system is out of file descriptors.
+    child.stdout = new EventEmitter()
+    child.stderr = new EventEmitter()
+  }
   child.exitCode = null
   child.killed = false
   child.pid = 2 ** 30 // Higher than any real process id.
@@ -49,9 +52,9 @@ test('starts go-camo on loopback, with the key in the environment', () => {
   assert.strictEqual(spawned.length, 1)
   const { bin, args, options } = spawned[0]
   assert.strictEqual(bin, '/opt/go-camo')
-  assert.deepStrictEqual(args, ['--max-size=1024'])
+  // go-camo before 3.0 doesn't read the address from the environment.
+  assert.deepStrictEqual(args, ['--listen=127.0.0.1:9001', '--max-size=1024'])
   assert.strictEqual(options.env.GOCAMO_HMAC, 'secret')
-  assert.strictEqual(options.env.GOCAMO_LISTEN, '127.0.0.1:9001')
   assert.ok(!args.some(arg => arg.includes('secret')))
 })
 
@@ -80,7 +83,7 @@ test('restarts go-camo when it exits on its own, then gives up', (t) => {
     t.mock.timers.tick(2000)
   }
   assert.strictEqual(spawned.length, 6)
-  assert.deepStrictEqual(spawned[5].args, ['--verbose'])
+  assert.deepStrictEqual(spawned[5].args, ['--listen=127.0.0.1:8082', '--verbose'])
 
   spawned[5].child.emit('exit', 1, null)
   t.mock.timers.tick(2000)
@@ -97,22 +100,30 @@ test('a stopped go-camo is not restarted', (t) => {
   assert.strictEqual(spawned.length, 1)
 })
 
-// Something that keeps running, started the way an earlier NodeBB would have.
+const pidFile = path.join(baseDir, 'go-camo', 'go-camo.4567.pid')
+
+// Something that keeps running, noted in the pid file the way an earlier NodeBB
+// would have. The real start time of its process, as Linux and ps give it.
 const startLeftover = async (t) => {
   const child = realSpawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
   t.after(() => child.kill('SIGKILL'))
   await new Promise(resolve => child.once('spawn', resolve))
-  return { pid: child.pid, exited: new Promise(resolve => child.once('exit', (code, signal) => resolve(signal))) }
+
+  const { pid } = child
+  const started = process.platform === 'linux'
+    ? fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(' ')[21]
+    : childProcess.execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' } }).trim()
+  return { pid, started, exited: new Promise(resolve => child.once('exit', (code, signal) => resolve(signal))) }
 }
 
 const savePid = saved => {
-  fs.mkdirSync(path.join(baseDir, 'go-camo'), { recursive: true })
-  fs.writeFileSync(path.join(baseDir, 'go-camo', 'go-camo.pid'), JSON.stringify(saved))
+  fs.mkdirSync(path.dirname(pidFile), { recursive: true })
+  fs.writeFileSync(pidFile, JSON.stringify(saved))
 }
 
 test('stops a go-camo left running by a NodeBB that was killed', { skip: process.platform === 'win32' }, async (t) => {
-  const { pid, exited } = await startLeftover(t)
-  savePid({ pid, bin: process.execPath })
+  const { pid, started, exited } = await startLeftover(t)
+  savePid({ pid, started })
 
   reload()
   server.startProxy({ key: 'a', port: 8082, bin: 'go-camo' })
@@ -123,7 +134,7 @@ test('stops a go-camo left running by a NodeBB that was killed', { skip: process
 
 test('leaves the process alone if the id now belongs to something else', { skip: process.platform === 'win32' }, async (t) => {
   const { pid, exited } = await startLeftover(t)
-  savePid({ pid, bin: '/opt/go-camo' })
+  savePid({ pid, started: '1' })
 
   reload()
   server.startProxy({ key: 'a', port: 8082, bin: 'go-camo' })
@@ -137,8 +148,8 @@ test('leaves the go-camo of a newer NodeBB alone', { skip: process.platform === 
   server.startProxy({ key: 'a', port: 8082, bin: 'go-camo' })
 
   // The new NodeBB stops ours and starts its own.
-  const { pid, exited } = await startLeftover(t)
-  savePid({ pid, bin: process.execPath })
+  const { pid, started, exited } = await startLeftover(t)
+  savePid({ pid, started })
   spawned[0].child.emit('exit', 0, null)
 
   t.mock.timers.tick(2000)
@@ -148,7 +159,7 @@ test('leaves the go-camo of a newer NodeBB alone', { skip: process.platform === 
 
   // It was only there for a moment, so go on with ours.
   server.startProxy({ key: 'a', port: 8082, bin: 'go-camo' })
-  savePid({ pid, bin: process.execPath })
+  savePid({ pid, started })
   spawned[1].child.emit('exit', 0, null)
   t.mock.timers.tick(2000)
   assert.strictEqual(spawned.length, 2)
@@ -158,10 +169,53 @@ test('leaves the go-camo of a newer NodeBB alone', { skip: process.platform === 
   assert.strictEqual(spawned.length, 3)
 })
 
-test('saves the id of the go-camo it starts', () => {
+test('saves the id of the go-camo it starts, in a file for this forum', (t) => {
+  t.after(() => { delete fakes.config.port })
   server.startProxy({ key: 'a', port: 8082, bin: '/opt/go-camo' })
+  assert.strictEqual(JSON.parse(fs.readFileSync(pidFile, 'utf8')).pid, spawned[0].child.pid)
 
-  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(baseDir, 'go-camo', 'go-camo.pid'), 'utf8')), { pid: spawned[0].child.pid, bin: '/opt/go-camo' })
+  fakes.config.port = 5000
+  server.startProxy({ key: 'a', port: 8083, bin: '/opt/go-camo' })
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(baseDir, 'go-camo', 'go-camo.5000.pid'), 'utf8')).pid, spawned[1].child.pid)
+})
+
+test('tells whether go-camo started', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'] })
+  const start = () => server.startProxy({ key: 'a', port: 8082, bin: 'go-camo' })
+  const last = () => spawned[spawned.length - 1].child
+
+  // Nothing to wait for.
+  assert.strictEqual(await server.isStarted(), false)
+
+  // Still running after a moment.
+  start()
+  t.mock.timers.tick(1000)
+  assert.strictEqual(await server.isStarted(), true)
+
+  // The executable isn't there.
+  start()
+  last().emit('error', Object.assign(new Error('spawn go-camo ENOENT'), { code: 'ENOENT' }))
+  assert.strictEqual(await server.isStarted(), false)
+
+  // Stops at once, and again on the first retry.
+  t.mock.timers.reset()
+  t.mock.timers.enable({ apis: ['Date'] })
+  const count = spawned.length
+  start()
+  last().emit('exit', 1, null)
+  const started = server.isStarted()
+  while (spawned.length < count + 2) await new Promise(resolve => setTimeout(resolve, 50))
+  last().emit('exit', 1, null)
+  assert.strictEqual(await started, false)
+})
+
+test('a process without output streams does not throw', () => {
+  noStreams = true
+  try {
+    assert.doesNotThrow(() => server.startProxy({ key: 'a', port: 8082, bin: 'go-camo' }))
+  } finally {
+    noStreams = false
+  }
 })
 
 test('a spawn that throws is logged, not thrown', () => {

@@ -3,9 +3,11 @@
 const assert = require('node:assert')
 const childProcess = require('child_process')
 const { EventEmitter } = require('events')
+const fs = require('fs')
+const path = require('path')
 const { test, before, beforeEach } = require('node:test')
 
-const { fakes } = require('./helpers')
+const { baseDir, fakes } = require('./helpers')
 
 // No real go-camo is started.
 const spawned = []
@@ -16,6 +18,7 @@ childProcess.spawn = (bin, args, options) => {
   child.exitCode = null
   child.kill = () => { child.killed = true }
   spawned.push({ bin, args, options })
+  if (bin === '/missing') setImmediate(() => child.emit('error', Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' })))
   return child
 }
 
@@ -96,8 +99,7 @@ test('starts go-camo with the size limit and extra arguments', async () => {
 
   assert.strictEqual(spawned.length, 1)
   assert.strictEqual(spawned[0].bin, '/opt/go-camo')
-  assert.deepStrictEqual(spawned[0].args, ['--max-size=5120', '--timeout=10s'])
-  assert.strictEqual(spawned[0].options.env.GOCAMO_LISTEN, '127.0.0.1:9002')
+  assert.deepStrictEqual(spawned[0].args, ['--listen=127.0.0.1:9002', '--max-size=5120', '--timeout=10s'])
 })
 
 test('a size limit of 0 passes no --max-size', async () => {
@@ -107,7 +109,7 @@ test('a size limit of 0 passes no --max-size', async () => {
   await fakes.socketAdmin.settings.syncCamo(admin, {})
   await settle()
 
-  assert.deepStrictEqual(spawned[0].args, [])
+  assert.deepStrictEqual(spawned[0].args, ['--listen=127.0.0.1:8082'])
 })
 
 test('clears the post cache when the host, key or https setting changes', async () => {
@@ -154,6 +156,28 @@ test('covers posts that link-preview puts in the cache and the open topic itself
     ['topic_1', 'event:post_edited', { post: { pid: 5, content: expected }, topic: {} }],
     ['topic_1', 'event:other', { post }],
   ])
+
+  // An event without data stays that way.
+  fakes.sockets.in('uid_1').emit('event:logout')
+  assert.deepStrictEqual(fakes.emitted.pop(), ['uid_1', 'event:logout'])
+})
+
+test('leaves markup from plugins that run after this one alone', async () => {
+  await saveSettings({ host: 'https://camo.example.org/', key: 'k', useCamoProxy: 'off' })
+  await fakes.socketAdmin.settings.syncCamo(admin, {})
+  await settle()
+
+  const content = '<svg width="10"></svg>'
+  const cache = fakes.postCache.getOrCreate()
+  cache.set('7|default', content)
+  assert.notStrictEqual(fakes.cachedPosts.get('7|default'), content)
+
+  await library.notePost({ postData: { content }, type: 'default' })
+  cache.set('7|default', content)
+  assert.strictEqual(fakes.cachedPosts.get('7|default'), content)
+
+  fakes.sockets.in('topic_1').emit('event:post_edited', { post: { pid: 7, content } })
+  assert.strictEqual(fakes.emitted.pop()[2].post.content, content)
 })
 
 test('does not proxy images from the forum itself', async () => {
@@ -183,6 +207,15 @@ test('refuses privileged ports and NodeBB\'s own port', async () => {
     delete fakes.config.port
   }
 
+  // With several ports, a process only knows its own from nconf.
+  const configFile = path.join(baseDir, 'config.json')
+  fs.writeFileSync(configFile, JSON.stringify({ port: [4567, 4568] }))
+  try {
+    await assert.rejects(fakes.socketAdmin.settings.syncCamo(admin, { port: '4568' }), /error-port/)
+  } finally {
+    fs.rmSync(configFile)
+  }
+
   // A bad port saved earlier is reported when the form is saved again.
   await fakes.db.setObject('camo:private', { port: '4567' })
   await assert.rejects(fakes.socketAdmin.settings.syncCamo(admin, { port: '4567' }), /error-port/)
@@ -194,12 +227,29 @@ test('refuses privileged ports and NodeBB\'s own port', async () => {
 })
 
 test('reports a host that is not a web address', async () => {
-  await saveSettings({ host: 'my camo', key: 'k', useCamoProxy: 'off' })
-  await assert.rejects(fakes.socketAdmin.settings.syncCamo(admin, {}), /error-host/)
+  const save = async host => {
+    await saveSettings({ host, key: '', useCamoProxy: 'off' })
+    const { key, error } = await fakes.socketAdmin.settings.syncCamo(admin, {})
+    // It is saved, so the page needs the new key.
+    assert.ok(key)
+    return error
+  }
 
-  await saveSettings({ host: 'camo.example.org', key: 'k', useCamoProxy: 'off' })
-  await fakes.socketAdmin.settings.syncCamo(admin, {})
+  for (const host of ['my camo', 'ftp://camo.example.org/', 'http//camo.example.org', 'https;//camo.example.org']) {
+    assert.strictEqual(await save(host), '[[camo:error-host]]', host)
+  }
+  assert.strictEqual(await save('https://forum.example.com'), '[[camo:error-host-forum]]')
+  assert.strictEqual(await save('https://forum.example.com/camo/'), undefined)
+  assert.strictEqual(await save('camo.example.org'), undefined)
+  assert.strictEqual(await save(''), undefined)
   await settle()
+})
+
+test('reports a go-camo that does not start', async () => {
+  await saveSettings({ key: 'k', useCamoProxy: 'on' })
+
+  assert.strictEqual((await fakes.socketAdmin.settings.syncCamo(admin, { bin: '/missing' })).error, '[[camo:error-start]]')
+  assert.strictEqual((await fakes.socketAdmin.settings.syncCamo(admin, { bin: '/opt/go-camo' })).error, undefined)
 })
 
 test('applies the normal settings even if the port is refused', async () => {
@@ -219,8 +269,8 @@ test('does not start go-camo on NodeBB\'s own port, even if one was saved', asyn
   await saveSettings({ key: 'k', useCamoProxy: 'on' })
   await fakes.db.setObject('camo:private', { bin: '/opt/go-camo', args: '', port: '4567', migrated: '1' })
 
-  await fakes.socketAdmin.settings.syncCamo(admin, {})
-  await settle()
+  const { error } = await fakes.socketAdmin.settings.syncCamo(admin, {})
 
+  assert.strictEqual(error, '[[camo:error-start]]')
   assert.strictEqual(spawned.length, 0)
 })

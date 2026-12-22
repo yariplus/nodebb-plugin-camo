@@ -118,6 +118,7 @@ test('adds https:// to a host saved without it, and trims the key', () => {
   assert.strictEqual(host('camo.example.org:8443/x/'), 'https://camo.example.org:8443/x/')
   assert.strictEqual(host('http://camo.example.org/'), 'http://camo.example.org/')
   assert.strictEqual(host('ftp://camo.example.org/'), 'ftp://camo.example.org/')
+  assert.strictEqual(host('https:/camo.example.org/'), 'https:/camo.example.org/')
   assert.strictEqual(host(''), '')
   assert.strictEqual(store.normalize({ key: ' k ' }).key, 'k')
 })
@@ -151,4 +152,14 @@ test('caps the size limit so go-camo gets a plain number', async () => {
   await fakes.db.setObject('settings:camo', { maxSize: '99999999999999999999' })
 
   assert.strictEqual((await store.get()).maxSize, store.MAX_MAX_SIZE)
+})
+
+test('reads the size limit as a number field sends it', () => {
+  const size = maxSize => store.normalize({ maxSize }).maxSize
+
+  assert.strictEqual(size('1e3'), 1000)
+  assert.strictEqual(size('0'), 0)
+  // Rounding down to 0 would mean no limit.
+  assert.strictEqual(size('0.5'), 1)
+  for (const bad of ['', ' ', '-1', 'abc', undefined]) assert.strictEqual(size(bad), store.DEFAULT_MAX_SIZE, String(bad))
 })

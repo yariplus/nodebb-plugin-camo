@@ -46,7 +46,7 @@ const postCache = { resets: 0, reset () { postCache.resets++ }, getOrCreate: () 
 
 // What was sent to socket rooms, as [room, event, data].
 const emitted = []
-const sockets = { in: room => ({ emit (event, data) { emitted.push([room, event, data]) } }) }
+const sockets = { in: room => ({ emit (...args) { emitted.push([room, ...args]) } }) }
 
 const fakes = {
   db,
