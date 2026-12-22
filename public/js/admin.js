@@ -166,11 +166,13 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
     })
 
     function notSaved (err) {
+      alerts.error(err)
+      // The admin may be on another page by now.
+      if (!$form.get(0).isConnected) return
       $save.prop('disabled', false)
       // Core clears this after its own part of the save.
       app.flags = app.flags || {}
       app.flags._unsaved = true
-      alerts.error(err)
     }
 
     $save.on('click', function (ev) {

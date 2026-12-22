@@ -176,8 +176,31 @@ test('leaves markup from plugins that run after this one alone', async () => {
   cache.set('7|default', content)
   assert.strictEqual(fakes.cachedPosts.get('7|default'), content)
 
+  // However many posts came by in between.
+  for (let i = 0; i < 499; i++) await library.notePost({ postData: { content: `post ${i}` }, type: 'default' })
+  await library.notePost({ postData: { content }, type: 'default' })
+  await library.notePost({ postData: { content: 'one more' }, type: 'default' })
+  cache.set('8|default', content)
+  assert.strictEqual(fakes.cachedPosts.get('8|default'), content)
+
   fakes.sockets.in('topic_1').emit('event:post_edited', { post: { pid: 7, content } })
   assert.strictEqual(fakes.emitted.pop()[2].post.content, content)
+})
+
+test('proxies a preview of a post from before a settings change', async () => {
+  await saveSettings({ host: 'https://camo.example.org/', key: 'k', https: 'off', useCamoProxy: 'off' })
+  await fakes.socketAdmin.settings.syncCamo(admin, {})
+  await settle()
+
+  const content = '<img src="https://img.example.org/a.png">'
+  await library.notePost({ postData: { content }, type: 'default' })
+
+  await saveSettings({ https: 'on' })
+  await fakes.socketAdmin.settings.syncCamo(admin, {})
+  await settle()
+
+  fakes.postCache.getOrCreate().set('9|default', content)
+  assert.match(fakes.cachedPosts.get('9|default'), /camo\.example\.org/)
 })
 
 test('does not proxy images from the forum itself', async () => {
@@ -239,6 +262,7 @@ test('reports a host that is not a web address', async () => {
     assert.strictEqual(await save(host), '[[camo:error-host]]', host)
   }
   assert.strictEqual(await save('https://forum.example.com'), '[[camo:error-host-forum]]')
+  assert.strictEqual(await save('http://forum.example.com/'), '[[camo:error-host-forum]]')
   assert.strictEqual(await save('https://forum.example.com/camo/'), undefined)
   assert.strictEqual(await save('camo.example.org'), undefined)
   assert.strictEqual(await save(''), undefined)
@@ -250,6 +274,13 @@ test('reports a go-camo that does not start', async () => {
 
   assert.strictEqual((await fakes.socketAdmin.settings.syncCamo(admin, { bin: '/missing' })).error, '[[camo:error-start]]')
   assert.strictEqual((await fakes.socketAdmin.settings.syncCamo(admin, { bin: '/opt/go-camo' })).error, undefined)
+
+  // Turned off by someone else in the meantime.
+  const first = fakes.socketAdmin.settings.syncCamo(admin, {})
+  await settle()
+  await saveSettings({ useCamoProxy: 'off' })
+  await fakes.socketAdmin.settings.syncCamo(admin, {})
+  assert.strictEqual((await first).error, undefined)
 })
 
 test('applies the normal settings even if the port is refused', async () => {
