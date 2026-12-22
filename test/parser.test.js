@@ -198,9 +198,20 @@ test('resolves protocol-relative and backslash urls the way the browser does', a
   onlyCamo(await parser.parseRaw('<img src="\\\\example.com/a.png">'))
   onlyCamo(await parser.parseRaw('<img src="/\\example.com/a.png">'))
   onlyCamo(await parser.parseRaw('<img src="http&colon;//example.com/a.png">'))
+  // Paths on the forum when they're on its pages, but not in an email.
+  onlyCamo(await parser.parseRaw('<img srcset="https:example.com/a.png">'))
+  onlyCamo(await parser.parseRaw('<img src="ht&Tab;tps:example.com/a.png">'))
+  onlyCamo(await parser.parseRaw('<b style="background:url(https:example.com/a.png)">'))
 
   const local = '<img src="/assets/uploads/a.png">'
   assert.strictEqual(await parser.parseRaw(local), local)
+
+  // Node refuses this host, but Chrome doesn't.
+  assert.strictEqual(hexOf((await parser.parseRaw('<img src="//xn--a.example.com/a.png#b">')).split('"')[1]), 'https://xn--a.example.com/a.png')
+  onlyCamo(await parser.parseRaw('<img src="https:xn--a.example.com/a.png">'))
+
+  const own = '<img src="https:forum.example.com/assets/uploads/a.png">'
+  assert.strictEqual(await parser.parseRaw(own), own)
 })
 
 test('rewrites every srcset candidate, with or without a space after the comma', async () => {
@@ -384,12 +395,13 @@ test('ignores attribute names that exist on every object', async () => {
   assert.strictEqual(out, `<img __proto__="x" constructor="y" src="${signed}">`)
 })
 
-test('takes linear time on long attribute values', async () => {
+test('takes linear time on long content', async () => {
   parser.setCamoUrl(camo)
 
   const started = Date.now()
   await parser.parseRaw(`<img srcset="x${','.repeat(200000)}x">`)
   await parser.parseRaw(`<p style="background:url(${' '.repeat(200000)}x">x</p>`)
   await parser.parseRaw('<a '.repeat(100000))
+  await parser.parseRaw(`${'<svg x=">"'.repeat(30000)}>`)
   assert.ok(Date.now() - started < 1000, `took ${Date.now() - started}ms`)
 })

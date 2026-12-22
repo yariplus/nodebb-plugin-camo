@@ -187,6 +187,58 @@ test('leaves markup from plugins that run after this one alone', async () => {
   assert.strictEqual(fakes.emitted.pop()[2].post.content, content)
 })
 
+test('proxies images in replies sent to readers, and in notifications', async () => {
+  await saveSettings({ host: 'https://camo.example.org/', key: 'k', useCamoProxy: 'off' })
+  await fakes.socketAdmin.settings.syncCamo(admin, {})
+  await settle()
+
+  const content = '<img src="http://example.com/a.png">'
+  const expected = await parser.parseRaw(content)
+  const send = async content => (await library.coverNewPost({ uid: 1, post: { pid: 5, content } })).post.content
+
+  // Once for every reader.
+  assert.deepStrictEqual([await send(content), await send(content), await send(expected)], [expected, expected, expected])
+
+  const { notifications } = await library.coverNotifications({ uid: 1, notifications: [{ nid: 'n', bodyShort: 'Hi', bodyLong: content }, { nid: 'm' }] })
+  assert.strictEqual(notifications[0].bodyShort, 'Hi')
+  assert.strictEqual(notifications[0].bodyLong, expected)
+  assert.deepStrictEqual(notifications[1], { nid: 'm' })
+
+  // With another key, the urls are different ones.
+  await saveSettings({ key: 'other' })
+  await fakes.socketAdmin.settings.syncCamo(admin, {})
+  await settle()
+  assert.notStrictEqual(await send(content), expected)
+  assert.match(await send(content), /camo\.example\.org/)
+
+  const late = '<svg width="11"></svg>'
+  await library.notePost({ postData: { content: late }, type: 'default' })
+  assert.strictEqual(await send(late), late)
+})
+
+test('proxies images in notification emails', async () => {
+  await saveSettings({ host: 'https://camo.example.org/', key: 'k', useCamoProxy: 'off' })
+  await fakes.socketAdmin.settings.syncCamo(admin, {})
+  await settle()
+
+  const content = '<img src="http://example.com/a.png">'
+  const expected = await parser.parseRaw(content)
+  const email = async (template, params) => (await library.coverEmail({ template, uid: 1, params })).params.body
+
+  assert.strictEqual(await email('notification', { body: content }), expected)
+  assert.strictEqual(await email('notification', {}), undefined)
+  assert.strictEqual(await email('other', { body: content }), content)
+
+  // Only the tags NodeBB allows, except in translation keys.
+  assert.strictEqual(await email('notification', { body: `<object data="x">${content}` }), `&lt;object data="x">${expected}`)
+  const key = '[[notifications:x, a&#44; <b>]]'
+  assert.strictEqual(await email('notification', { body: key, notification: { txBodyLong: 1 } }), key)
+
+  // An image that's only there after the urls were made absolute.
+  const mixedUp = '<img alt="src="https://forum.example.com/%3E%20/src="http://example.com/a.png" x>'
+  assert.strictEqual(await email('notification', { body: mixedUp }), mixedUp.replace('http://example.com/a.png', expected.split('"')[1]))
+})
+
 test('proxies a preview of a post from before a settings change', async () => {
   await saveSettings({ host: 'https://camo.example.org/', key: 'k', https: 'off', useCamoProxy: 'off' })
   await fakes.socketAdmin.settings.syncCamo(admin, {})

@@ -65,6 +65,9 @@ const fakes = {
   user: { async isAdministrator (uid) { return admins.has(uid) } },
 }
 
+// Keeps the tags the tests use, like NodeBB's sanitizer does, and only those.
+const posts = { sanitize: html => html.replace(/<(?!\/?(?:img|p)\b[^<>]*>)/g, '&lt;') }
+
 const modules = {
   nconf: { get: key => config[key] },
   winston: { info () {}, warn () {} },
@@ -72,6 +75,7 @@ const modules = {
   './src/database': db,
   './src/cache': { del () {} },
   './src/pubsub': pubsub,
+  './src/posts': posts,
   './src/posts/cache': postCache,
   './src/socket.io': sockets,
   './src/socket.io/admin': fakes.socketAdmin,
