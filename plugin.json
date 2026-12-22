@@ -41,6 +41,21 @@
       "hook": "filter:messaging.getMessages",
       "method": "parseMessages",
       "priority": 100
+    },
+    {
+      "hook": "filter:sockets.sendNewPostToUid",
+      "method": "coverNewPost",
+      "priority": 100
+    },
+    {
+      "hook": "filter:user.notifications.getNotifications",
+      "method": "coverNotifications",
+      "priority": 100
+    },
+    {
+      "hook": "filter:email.prepare",
+      "method": "coverEmail",
+      "priority": 100
     }
   ],
   "templates": "./public/templates",
