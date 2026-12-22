@@ -72,12 +72,12 @@ test('administrators can set the executable and its arguments', async () => {
 
 test('delegated users can save, but not change the executable or port', async () => {
   await saveSettings({ key: 'k', useCamoProxy: 'off' })
-  await fakes.db.setObject('camo:private', { bin: '/opt/go-camo', args: '', port: '8082' })
+  await fakes.db.setObject('camo:private', { bin: '/opt/go-camo', args: '', port: '8082', migrated: '1' })
 
   await assert.rejects(fakes.socketAdmin.settings.syncCamo(delegate, { bin: '/bin/sh', args: '' }), /error-executable-admin-only/)
   await assert.rejects(fakes.socketAdmin.settings.syncCamo(delegate, { bin: '/opt/go-camo', args: '--prof' }), /error-executable-admin-only/)
   await assert.rejects(fakes.socketAdmin.settings.syncCamo(delegate, { port: '9000' }), /error-executable-admin-only/)
-  assert.deepStrictEqual(await fakes.db.getObject('camo:private'), { bin: '/opt/go-camo', args: '', port: '8082' })
+  assert.deepStrictEqual(await fakes.db.getObject('camo:private'), { bin: '/opt/go-camo', args: '', port: '8082', migrated: '1' })
 
   // Unchanged values, or none at all, are fine.
   await fakes.socketAdmin.settings.syncCamo(delegate, { bin: '/opt/go-camo', args: '', port: '8082' })
@@ -167,6 +167,19 @@ test('refuses privileged ports and NodeBB\'s own port', async () => {
   await fakes.socketAdmin.settings.syncCamo(admin, { port: '' })
   assert.strictEqual((await fakes.socketAdmin.settings.getCamo(admin)).port, 8082)
   await settle()
+})
+
+test('applies the normal settings even if the port is refused', async () => {
+  const image = '<img src="http://img.example.org/a.png">'
+  await saveSettings({ host: 'https://before.example.org/', key: 'k' })
+  await fakes.socketAdmin.settings.syncCamo(admin, {})
+  await settle()
+
+  await saveSettings({ host: 'https://after.example.org/', key: 'k' })
+  await assert.rejects(fakes.socketAdmin.settings.syncCamo(admin, { port: '80' }), /error-port/)
+  await settle()
+
+  assert.match(await parser.parseRaw(image), /https:\/\/after\.example\.org\//)
 })
 
 test('does not start go-camo on NodeBB\'s own port, even if one was saved', async () => {
