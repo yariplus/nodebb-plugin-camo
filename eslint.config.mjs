@@ -2,6 +2,8 @@ import js from '@eslint/js'
 import globals from 'globals'
 
 export default [
+  // Every plugin's repository has the same copy of these scripts.
+  { ignores: ['.github/'] },
   js.configs.recommended,
   {
     // The recommended rules only. eslint-config-nodebb is for NodeBB's own code
@@ -14,7 +16,7 @@ export default [
     },
   },
   {
-    files: ['lib/**/*.js', 'test/**/*.js', '.github/**/*.js'],
+    files: ['lib/**/*.js', 'test/**/*.js'],
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: 'commonjs',
