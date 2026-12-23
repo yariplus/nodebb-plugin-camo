@@ -1,6 +1,6 @@
 {
   "name": "nodebb-plugin-camo",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "homepage": "https://github.com/yariplus/nodebb-plugin-camo",
   "description": "Route embedded images through a secure go-camo image proxy",
   "main": "lib/library.js",
