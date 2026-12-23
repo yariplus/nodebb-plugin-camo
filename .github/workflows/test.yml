@@ -10,6 +10,22 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Install the linter
+        run: npm install --no-audit --no-fund --no-package-lock
+
+      - name: Lint
+        run: npm run lint
+
   test:
     runs-on: ubuntu-latest
     strategy:

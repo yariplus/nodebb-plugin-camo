@@ -1,6 +1,7 @@
 # Tests
 coverage
 test
+eslint.config.mjs
 
 # Git Files
 contributing.md
