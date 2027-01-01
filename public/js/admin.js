@@ -9,6 +9,16 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
     return /[\s;{}"'\\]/.test(value) ? '"' + value.replace(/["\\]/g, '\\$&') + '"' : value
   }
 
+  // NGINX compares a location with the decoded address, so "/img%20proxy/" in the
+  // config would never match.
+  function locationPath (url) {
+    try {
+      return decodeURIComponent(url.pathname)
+    } catch (err) {
+      return url.pathname
+    }
+  }
+
   // Use 127.0.0.1 rather than localhost, which can resolve to ::1 first, and
   // go-camo only listens on IPv4 loopback.
   function nginxLocation (path, port, indent) {
@@ -24,7 +34,7 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
   function nginxBlock (url, port, cert, key) {
     // A path on the forum's own address, which has a server block already.
     if (url.host === window.location.host) {
-      return '# Goes inside the server block of ' + url.hostname + '.\n' + nginxLocation(url.pathname, port, '') + '\n'
+      return '# Goes inside the server block of ' + url.hostname + '.\n' + nginxLocation(locationPath(url), port, '') + '\n'
     }
 
     const https = url.protocol !== 'http:'
@@ -44,7 +54,7 @@ define('admin/plugins/camo', ['settings', 'alerts', 'translator'], function (set
         ''
       )
     }
-    lines.push(nginxLocation(url.pathname, port, '    '), '}', '')
+    lines.push(nginxLocation(locationPath(url), port, '    '), '}', '')
     if (https) {
       lines.push(
         '# Optional: send plain http requests to https.',
